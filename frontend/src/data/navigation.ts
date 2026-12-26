@@ -33,7 +33,7 @@ export const navigationItems: NavigationItem[] = [
     path: '/explore',
     icon: 'mountain',
     eyebrow: 'Places & districts',
-    description: 'A planned home for district histories, destinations, maps, and community photographs.',
+    description: 'Explore Uttarakhand district profiles, destination notes, source records, and verified map locations.',
   },
   {
     label: 'Boli Sikho',

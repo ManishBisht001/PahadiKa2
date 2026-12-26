@@ -84,6 +84,7 @@ pahadika:
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   demo:
     hero-slides-enabled: ${DEMO_HERO_SLIDES_ENABLED:true}
+    locations-enabled: ${DEMO_LOCATIONS_ENABLED:true}
   mail:
     from: ${MAIL_FROM:noreply@pahadika.local}
 

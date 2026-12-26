@@ -36,7 +36,7 @@ export default function AppShell({ children }: AppShellProps) {
     window.matchMedia('(max-width: 760px)').matches,
   );
   const activeItem = [...navigationItems, ...accountNavigationItems].find((item) => item.path === location.pathname);
-  const currentTitle = activeItem?.label ?? (location.pathname.startsWith('/admin') ? 'Admin foundation' : 'Pahadi Dwar');
+  const currentTitle = activeItem?.label ?? (location.pathname.startsWith('/admin') ? 'Admin foundation' : location.pathname.startsWith('/explore') ? 'Explore Uttarakhand' : 'Pahadi Dwar');
 
   useEffect(() => {
     setIsMobileOpen(false);

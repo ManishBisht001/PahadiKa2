@@ -5,6 +5,7 @@ import AdminOverviewPage from './AdminOverviewPage';
 
 const sections = [
   { label: 'Dashboard overview', path: '/admin', icon: '⌂', roles: ['ADMIN', 'MODERATOR', 'SUPER_ADMIN'] },
+  { label: 'Districts & places', path: '/admin/locations', icon: '⌖', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { label: 'User management', path: '/admin/users', icon: '◉', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { label: 'Content management', path: '/admin/content', icon: '▤', roles: ['ADMIN', 'SUPER_ADMIN'] },
   { label: 'Quiz management', path: '/admin/quizzes', icon: '?', roles: ['ADMIN', 'SUPER_ADMIN'] },

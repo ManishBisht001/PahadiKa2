@@ -2,6 +2,7 @@ package com.pahadika.api.locations;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -34,6 +35,10 @@ public final class LocationDtos {
             String coordinateSourceUrl, String bestTimeToVisit, String howToReach, String nearbyAttractions,
             String sourceUrl, String verificationStatus, boolean demo, String publicationState,
             boolean active, List<PlacePhoto> photos) { }
+
+    public record PlacePhotoWrite(@NotNull UUID mediaId, @NotBlank @Size(max = 300) String altText,
+            @Size(max = 180) String creditName, @Size(max = 800) String sourceUrl,
+            @Size(max = 100) String licenseName, @Size(max = 800) String licenseUrl) { }
 
     public record DistrictWrite(
             @NotBlank @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*", message = "Use a lowercase URL slug with hyphens.")
@@ -75,5 +80,5 @@ public final class LocationDtos {
             @NotBlank @Pattern(regexp = "UNVERIFIED|NEEDS_REVIEW|VERIFIED") String verificationStatus,
             @NotBlank @Pattern(regexp = "DRAFT|PUBLISHED") String publicationState,
             @NotNull Boolean active,
-            @Size(max = 10) List<UUID> photoMediaIds) { }
+            @Size(max = 10) List<@Valid PlacePhotoWrite> photos) { }
 }

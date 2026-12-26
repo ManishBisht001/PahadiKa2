@@ -12,6 +12,11 @@ import NotFoundPage from '../pages/NotFoundPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
 import WishlistPage from '../pages/WishlistPage';
 import AdminLayout, { AdminIndex, AdminSectionPage } from '../pages/AdminLayout';
+import ExplorePage from '../pages/explore/ExplorePage';
+import PlacesPage from '../pages/explore/PlacesPage';
+import DistrictDetailPage from '../pages/explore/DistrictDetailPage';
+import PlaceDetailPage from '../pages/explore/PlaceDetailPage';
+import AdminLocationManagementPage from '../pages/AdminLocationManagementPage';
 
 export default function App() {
   return (
@@ -20,7 +25,11 @@ export default function App() {
         <AppShell>
           <Routes>
             <Route path="/" element={<HomePage />} />
-            {navigationItems.slice(1).map((item) => (
+            <Route path="/explore" element={<ExplorePage />} />
+            <Route path="/explore/places" element={<PlacesPage />} />
+            <Route path="/explore/places/:placeSlug" element={<PlaceDetailPage />} />
+            <Route path="/explore/:districtSlug" element={<DistrictDetailPage />} />
+            {navigationItems.slice(2).map((item) => (
               <Route key={item.path} path={item.path} element={<PlaceholderPage item={item} />} />
             ))}
             <Route path="/login" element={<AuthPage mode="login" />} />
@@ -31,6 +40,7 @@ export default function App() {
             <Route path="/wishlist" element={<WishlistPage />} />
             <Route path="/admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
               <Route index element={<AdminIndex />} />
+              <Route path="locations" element={<AdminLocationManagementPage />} />
               <Route path="users" element={<AdminSectionPage title="User management." detail="A protected workspace is ready for future user account operations." />} />
               <Route path="content" element={<AdminSectionPage title="Content management." detail="Future content tools will manage homepage and cultural platform material." />} />
               <Route path="quizzes" element={<AdminSectionPage title="Quiz management." detail="Quiz configuration is reserved for a later phase." />} />

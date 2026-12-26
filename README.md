@@ -2,7 +2,7 @@
 
 **Apno Pahad, Apni Pehchaan.** A cultural knowledge and community platform for Uttarakhand.
 
-Phase 2 adds account identity, server-side permissions, private media storage, an admin shell, and a database-backed homepage photo carousel. Cultural feature modules and actual wishlist/admin CRUD remain placeholders for later approved phases.
+Phase 3 adds the Uttarakhand district directory and tourist place explorer on top of the Phase 1/2 foundation. District and place records, publication state, coordinate citations, photo credits, and verification status live in PostgreSQL. Public pages use Leaflet with OpenStreetMap tiles; administrators manage the records from the existing admin shell.
 
 ## Technology choices
 
@@ -35,11 +35,12 @@ Passwords use Argon2id at 19 MiB, two iterations, and one lane. Access JWTs last
 │       │   ├── common/api/       # Consistent errors and exception mapping
 │       │   ├── homepage/         # Public carousel API and demo seeder
 │       │   ├── identity/         # Accounts, profiles, reset, sessions
+│       │   ├── locations/        # Districts, tourist places, public/admin APIs
 │       │   ├── media/            # Storage adapter, validation, private assets
 │       │   └── security/         # JWT, Argon2, CORS, permission checks
 │       └── main/resources/
-│           ├── db/migration/     # V1 baseline and V2 identity/media schema
-│           └── demo-media/       # Five attributed homepage images
+│           ├── db/migration/     # V1 baseline, V2 identity/media, V3 locations
+│           └── demo-media/       # Attributed homepage and location demo images
 ├── frontend/
 │   └── src/
 │       ├── app/                  # Routes and app shell
@@ -78,7 +79,7 @@ docker compose up -d postgres
 docker compose ps
 ```
 
-PostgreSQL listens on `localhost:5432` by default. Flyway applies V2 at backend startup.
+PostgreSQL listens on `localhost:5432` by default. Flyway applies V1, V2, and V3 at backend startup.
 
 ### 3. Start the backend
 
@@ -109,7 +110,7 @@ Open `http://localhost:5173`. Register from **Login / Register**. The account re
 
 Password reset requests always return a neutral response. The reset email is sent only when SMTP settings are configured. The admin dashboard is seeded through environment configuration; there is no public role assignment endpoint.
 
-## Phase 2 API outline
+## Phase 2 and Phase 3 API outline
 
 - `POST /api/v1/auth/register`, `/login`, `/refresh`, `/logout`
 - `POST /api/v1/auth/forgot-password`, `/reset-password`
@@ -119,10 +120,21 @@ Password reset requests always return a neutral response. The reset email is sen
 - `GET /api/v1/media/{id}` only returns public assets or the private asset’s owner
 - `GET /api/v1/homepage/hero-slides`
 - `GET /api/v1/admin/overview` requires the `admin.dashboard.read` permission
+- `GET /api/v1/districts` and `/districts/{slug}`
+- `GET /api/v1/districts/{slug}/places`
+- `GET /api/v1/places` and `/places/{slug}`
+- District and place listings accept `search`, `district`, `category`, `page`, and `size` as applicable.
+- `/api/v1/admin/districts` and `/api/v1/admin/places` support permission-gated list, read, create, update, and deactivate operations. They require `locations.manage`, granted to ADMIN and SUPER_ADMIN.
+
+Administrators can manage districts and tourist places at `/admin/locations`. Place images use the existing `/api/v1/media/photos` upload endpoint and stay private until the place and its district are published. Public APIs return only active, published records.
+
+The `DEMO_LOCATIONS_ENABLED` setting controls seeding of temporary, attributed location images. The seed catalog contains one place in each of Uttarakhand's 13 districts. These records are marked `NEEDS_REVIEW`; histories and travel instructions remain review placeholders, and only Baijnath has coordinates because its source is recorded. The source list is in `backend/src/main/resources/locations/DEMO_CONTENT_SOURCES.md`. Temporary images are general Uttarakhand photographs, visibly labeled as not verified views of the featured districts or places.
+
+The map defaults to OpenStreetMap tiles. `VITE_MAP_TILE_URL` and `VITE_MAP_TILE_ATTRIBUTION` in the root `.env` configure another compatible public tile provider; Vite reads the root environment file while exposing only variables with the `VITE_` prefix to the frontend. Records without sourced coordinates show a map-unavailable explanation instead of an estimated pin.
 
 The local filesystem is the active `MediaStorage` adapter. Generated storage keys are separate from original filenames. JPEG and PNG uploads are checked against extension, declared MIME, file signature, image decoding, byte limit, and pixel limit. New uploads stay private until a later permitted publication step. Homepage demo records are public and seeded only when the carousel table is empty.
 
-The five temporary hero photos and their creator/license links are documented in `backend/src/main/resources/demo-media/ATTRIBUTION.md`. Slide text, order, and image references are stored in `homepage_hero_slides`, so a later content tool can replace them without editing React source.
+The temporary hero and location photographs and their creator/license links are documented in `backend/src/main/resources/demo-media/ATTRIBUTION.md`. Slide text and location image references are stored in PostgreSQL, so admins can replace content without editing React source.
 
 ## Build and test
 
@@ -130,13 +142,12 @@ The five temporary hero photos and their creator/license links are documented in
 cd frontend
 npm run build
 cd ..
-mvn -f backend/pom.xml test
-mvn -f backend/pom.xml package
-git diff --check
+mvn -f backend/pom.xml verify
+powershell -ExecutionPolicy Bypass -File backend/.verification/phase3-smoke.ps1
 ```
 
-Backend unit tests run without PostgreSQL. For full Flyway/API verification, start the backend against a local PostgreSQL database. Docker Compose is the intended local infrastructure path.
+The Maven suite includes backend unit tests. The Phase 3 smoke script starts an isolated local PostgreSQL instance, applies all Flyway migrations, checks the APIs and admin permissions, and repeats the Phase 2 identity/media regression checks. It uses PostgreSQL 19 when installed; Flyway currently logs that its latest verified PostgreSQL major is 18.
 
 ## Boundaries
 
-This phase does not include email verification, an S3 storage implementation, gallery/community upload flows, admin CRUD, cultural content, quizzes, wishlist behavior, or points/rewards behavior. Those remain for a later approved phase.
+Phase 3 is limited to district and tourist place exploration, their admin CRUD, and sourced map/photo support. Phase 4 and other feature modules have not been started.

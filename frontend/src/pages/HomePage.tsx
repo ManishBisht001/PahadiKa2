@@ -38,7 +38,7 @@ export default function HomePage() {
         <span className="foundation-ribbon__dot" />
         <span>Project foundation preview</span>
         <span className="foundation-ribbon__divider">·</span>
-        <span>Feature sections are planned and not yet built</span>
+        <span>Places and districts are now open to explore</span>
       </div>
 
       <section className="hero-panel" aria-labelledby="home-title">
