@@ -1,0 +1,31 @@
+:root {
+  font-family: Inter, "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Segoe UI", sans-serif;
+  color: #23302b;
+  background: #f7f5f0;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --color-forest: #17382e;
+  --color-forest-deep: #10291f;
+  --color-forest-soft: #2d5547;
+  --color-cream: #f7f5f0;
+  --color-paper: #fffefa;
+  --color-earth: #806147;
+  --color-earth-soft: #b49776;
+  --color-red: #c36a58;
+  --color-ink: #23302b;
+  --color-muted: #768079;
+  --color-line: #e8e4dc;
+  --color-tint: #efeee7;
+
+  --sidebar-width: 270px;
+  --sidebar-collapsed-width: 86px;
+  --topbar-height: 76px;
+  --radius-card: 18px;
+  --radius-small: 10px;
+  --shadow-soft: 0 12px 34px rgb(39 44 37 / 6%);
+  --ease-out: cubic-bezier(.2, .75, .25, 1);
+}
+
