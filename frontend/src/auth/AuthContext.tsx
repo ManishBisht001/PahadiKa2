@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? '/api/v1' : 'http://localhost:8081/api/v1')).replace(/\/+$/, '');
 const AUTH_HEADER = { 'X-Pahadika-Auth': '1' };
 let refreshFlight: Promise<AuthPayload | null> | null = null;
 
 export interface UserProfile {
   id: string;
   username: string;
+  displayName: string;
   email: string;
   bio: string | null;
   profilePhotoUrl: string | null;
@@ -22,6 +23,7 @@ interface AuthState {
   signOut: () => Promise<void>;
   updateUser: (user: UserProfile) => void;
   request: (path: string, init?: RequestInit) => Promise<Response>;
+  upload: (path: string, body: FormData, onProgress?: (percentage: number) => void) => Promise<Response>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -93,8 +95,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return fetch(`${API_BASE}${path}`, { ...init, headers, credentials: 'include' });
   }, [accept]);
 
-  const value = useMemo(() => ({ user, ready, signIn, signUp, signOut, updateUser: setUser, request }),
-    [user, ready, signIn, signUp, signOut, request]);
+  const upload = useCallback(async (path: string, body: FormData, onProgress?: (percentage: number) => void) => {
+    const send = (token: string | null) => new Promise<Response>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`);
+      xhr.timeout = 120000;
+      xhr.withCredentials = true;
+      if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      };
+      xhr.onload = () => {
+        if (xhr.status === 0) { reject(new Error('The upload connection was interrupted. Check that the PahadiKa backend is ready on port 8081, then retry.')); return; }
+        const headers = new Headers();
+        for (const line of xhr.getAllResponseHeaders().trim().split(/[\r\n]+/)) {
+          const separator = line.indexOf(':');
+          if (separator > 0) headers.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim());
+        }
+        resolve(new Response(xhr.status === 204 ? null : xhr.responseText, { status: xhr.status, statusText: xhr.statusText, headers }));
+      };
+      xhr.onerror = () => reject(new Error('The upload connection was interrupted. Check that the PahadiKa backend is ready on port 8081, then retry.'));
+      xhr.ontimeout = () => reject(new Error('The upload took too long. Check the backend and network, then retry.'));
+      xhr.onabort = () => reject(new Error('The upload was cancelled.'));
+      xhr.send(body);
+    });
+
+    const response = await send(currentToken);
+    if (response.status !== 401) return response;
+    const payload = await refresh();
+    if (!payload) return response;
+    accept(payload);
+    return send(payload.accessToken);
+  }, [accept]);
+
+  const value = useMemo(() => ({ user, ready, signIn, signUp, signOut, updateUser: setUser, request, upload }),
+    [user, ready, signIn, signUp, signOut, request, upload]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -104,4 +139,14 @@ export function useAuth() {
   return value;
 }
 
-export function apiUrl(path: string) { return `${API_BASE}${path}`; }
+export function apiUrl(path: string) {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  const apiPrefix = '/api/v1';
+  if (normalized === apiPrefix || normalized.startsWith(`${apiPrefix}/`)) {
+    const origin = API_BASE.endsWith(apiPrefix) ? API_BASE.slice(0, -apiPrefix.length) : API_BASE;
+    return `${origin}${normalized}`;
+  }
+  return `${API_BASE}${normalized}`;
+}
+export function apiBaseUrl() { return API_BASE; }

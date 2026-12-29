@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router';
+import { NavLink, useLocation, useNavigate } from 'react-router';
 import { accountNavigationItems, navigationItems } from '../../data/navigation';
 import Button from '../ui/Button';
 import Icon from '../ui/Icon';
@@ -24,6 +24,8 @@ function BrandMark() {
 
 export default function AppShell({ children }: AppShellProps) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [searchText, setSearchText] = useState('');
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem('pahadika.sidebar-collapsed') === 'true';
@@ -152,12 +154,12 @@ export default function AppShell({ children }: AppShellProps) {
         <NavLink
           to="/admin"
           className={({ isActive }) => `nav-item nav-item--admin ${isActive ? 'nav-item--active' : ''}`}
-          title={isCollapsed ? 'Admin foundation' : undefined}
-          aria-label={isCollapsed ? 'Admin foundation' : undefined}
+          title={isCollapsed ? 'Admin desk' : undefined}
+          aria-label={isCollapsed ? 'Admin desk' : undefined}
           onClick={() => setIsMobileOpen(false)}
         >
           <span className="nav-item__icon"><Icon name="shield" size={19} /></span>
-          <span className="nav-item__label">Admin foundation</span>
+          <span className="nav-item__label">Admin desk</span>
         </NavLink>
       </aside>
 
@@ -182,6 +184,9 @@ export default function AppShell({ children }: AppShellProps) {
               <strong>{currentTitle}</strong>
             </div>
           </div>
+          <form className="topbar-search" role="search" onSubmit={(event) => { event.preventDefault(); const query = searchText.trim(); if (query) navigate(`/search?q=${encodeURIComponent(query)}`); }}>
+            <label className="sr-only" htmlFor="site-search">Search PahadiKa</label><input id="site-search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search PahadiKa" /><button type="submit" aria-label="Search">⌕</button>
+          </form>
           <div className="topbar__context">
             <span className="context-mark" aria-hidden="true" />
             <span>Uttarakhand · Cultural fieldnotes</span>

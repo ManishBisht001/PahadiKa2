@@ -30,8 +30,8 @@ class IdentityServiceTest {
         when(jdbc.queryForObject(startsWith("INSERT INTO users"), eq(java.util.UUID.class), any(), any(), any())).thenReturn(userId);
         when(jdbc.queryForObject(startsWith("INSERT INTO auth_sessions"), eq(java.util.UUID.class), any(), any(), any(), any(), any(), any())).thenReturn(sessionId);
         when(jdbc.queryForObject("SELECT token_version FROM users WHERE id=? AND account_status='ACTIVE'", Integer.class, userId)).thenReturn(0);
-        doReturn(java.util.List.of(new AuthDtos.UserProfile(userId, "manish", "manish@example.test", null, null, java.util.List.of("USER"))))
-                .when(jdbc).query(eq("SELECT u.id,u.username,u.email,u.bio,u.profile_image_media_id FROM users u WHERE u.id=? AND u.account_status='ACTIVE'"), any(org.springframework.jdbc.core.RowMapper.class), eq(userId));
+        doReturn(java.util.List.of(new AuthDtos.UserProfile(userId, "manish", "Manish", "manish@example.test", null, null, java.util.List.of("USER"))))
+                .when(jdbc).query(eq("SELECT u.id,u.username,COALESCE(NULLIF(u.display_name,''),u.username) display_name,u.email,u.bio,u.profile_image_media_id FROM users u WHERE u.id=? AND u.account_status='ACTIVE'"), any(org.springframework.jdbc.core.RowMapper.class), eq(userId));
         var service = service(jdbc, auth);
         var result = service.register(new AuthDtos.RegisterRequest("Manish", "Manish@example.test", "A-correct-hill-password-2026"), "test", "127.0.0.1");
 
@@ -51,8 +51,8 @@ class IdentityServiceTest {
         when(jdbc.queryForObject(startsWith("SELECT id FROM users"), eq(java.util.UUID.class), any())).thenReturn(userId);
         when(jdbc.queryForObject(startsWith("INSERT INTO auth_sessions"), eq(java.util.UUID.class), any(), any(), any(), any(), any(), any())).thenReturn(sessionId);
         when(jdbc.queryForObject("SELECT token_version FROM users WHERE id=? AND account_status='ACTIVE'", Integer.class, userId)).thenReturn(0);
-        doReturn(java.util.List.of(new AuthDtos.UserProfile(userId, "manish", "manish@example.test", null, null, java.util.List.of("USER"))))
-                .when(jdbc).query(eq("SELECT u.id,u.username,u.email,u.bio,u.profile_image_media_id FROM users u WHERE u.id=? AND u.account_status='ACTIVE'"), any(org.springframework.jdbc.core.RowMapper.class), eq(userId));
+        doReturn(java.util.List.of(new AuthDtos.UserProfile(userId, "manish", "Manish", "manish@example.test", null, null, java.util.List.of("USER"))))
+                .when(jdbc).query(eq("SELECT u.id,u.username,COALESCE(NULLIF(u.display_name,''),u.username) display_name,u.email,u.bio,u.profile_image_media_id FROM users u WHERE u.id=? AND u.account_status='ACTIVE'"), any(org.springframework.jdbc.core.RowMapper.class), eq(userId));
         IdentityService service = service(jdbc, auth);
 
         var result = service.login(new AuthDtos.LoginRequest("Manish@Example.test", "A-correct-hill-password-2026"), "test", "127.0.0.1");

@@ -1,0 +1,40 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
+import { useAuth } from '../auth/AuthContext';
+import StatePanel from '../components/ui/StatePanel';
+
+interface FeedbackItem { id: string; type: string; name: string; email: string; targetType: string | null; targetId: string | null; message: string; status: string; createdAt: string }
+const types = ['FEEDBACK', 'REPORT', 'CONTACT'];
+const targets = ['PLACE', 'STORY', 'FESTIVAL', 'NEWS', 'LESSON', 'CULTURE', 'GALLERY', 'COMMUNITY'];
+
+export function FeedbackPage() {
+  const { user, request } = useAuth(); const [params] = useSearchParams();
+  const [type, setType] = useState(params.get('type') === 'REPORT' ? 'REPORT' : 'FEEDBACK');
+  const [targetType, setTargetType] = useState(params.get('targetType') ?? 'PLACE'); const [targetId, setTargetId] = useState(params.get('targetId') ?? '');
+  const [name, setName] = useState(user?.displayName ?? ''); const [email, setEmail] = useState(user?.email ?? ''); const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [sent, setSent] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError('');
+    try {
+      const response = await request('/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, name, email, targetType: type === 'REPORT' ? targetType : null, targetId: type === 'REPORT' ? targetId || null : null, message }) });
+      const body = await response.json().catch(() => ({})) as { message?: string; fieldErrors?: { field: string; message: string }[] };
+      if (!response.ok) throw new Error(body.fieldErrors?.map((item) => item.message).join(' ') || body.message || 'Your message could not be submitted.');
+      setSent(true); setMessage('');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Your message could not be submitted.'); }
+    finally { setBusy(false); }
+  }
+  return <main id="main-content" className="page feedback-page"><header className="page-heading"><p className="eyebrow">Help us keep PahadiKa useful</p><h1>Feedback & support.</h1><p>Send a note, ask for help or report published content for review.</p></header>
+    {sent && <p className="account-success" role="status">Thanks. Your message has been received by the PahadiKa team.</p>}{error && <StatePanel kind="error" title="Could not send your message" detail={error} />}
+    <form className="feedback-form" onSubmit={(event) => void submit(event)}><label className="form-field"><span>What would you like to send?</span><select value={type} onChange={(event) => setType(event.target.value)}>{types.map((value) => <option key={value} value={value}>{value === 'FEEDBACK' ? 'Website feedback' : value === 'REPORT' ? 'Report content' : 'Contact the team'}</option>)}</select></label>
+      {type === 'REPORT' && <div className="feedback-form__target"><label className="form-field"><span>Content type</span><select value={targetType} onChange={(event) => setTargetType(event.target.value)}>{targets.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-field"><span>Content ID</span><input required value={targetId} onChange={(event) => setTargetId(event.target.value)} placeholder="Use the ID from the content report link" /></label><small>Use “Report this video” from a video page to fill these details automatically.</small></div>}
+      <label className="form-field"><span>Your name (optional)</span><input maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label><label className="form-field"><span>Email (optional)</span><input type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label><label className="form-field"><span>Message</span><textarea required minLength={10} maxLength={5000} rows={7} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Share a little context so the team can help." /></label><button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send message'}</button></form>
+  </main>;
+}
+
+export function AdminFeedbackPage() {
+  const { request } = useAuth(); const [items, setItems] = useState<FeedbackItem[]>([]); const [filter, setFilter] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(''); const [reload, setReload] = useState(0);
+  useEffect(() => { let active = true; const query = filter ? `?status=${filter}` : ''; void request(`/admin/feedback${query}`).then(async (response) => { const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message ?? 'Feedback could not be loaded.'); if (active) setItems(body as FeedbackItem[]); }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Feedback could not be loaded.'); }); return () => { active = false; }; }, [filter, reload, request]);
+  async function update(item: FeedbackItem, status: string) { setBusy(item.id); setError(''); try { const response = await request(`/admin/feedback/${item.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) }); if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.message ?? 'This item could not be updated.'); } setReload((value) => value + 1); } catch (reason) { setError(reason instanceof Error ? reason.message : 'This item could not be updated.'); } finally { setBusy(''); } }
+  async function remove(item: FeedbackItem) { if (!window.confirm('Delete this feedback submission?')) return; setBusy(item.id); setError(''); try { const response = await request(`/admin/feedback/${item.id}`, { method: 'DELETE' }); if (!response.ok) throw new Error('This item could not be deleted.'); setItems((current) => current.filter((candidate) => candidate.id !== item.id)); } catch (reason) { setError(reason instanceof Error ? reason.message : 'This item could not be deleted.'); } finally { setBusy(''); } }
+  return <div className="admin-page"><p className="eyebrow">Admin desk · Support</p><h1>Feedback queue.</h1><p className="admin-page__intro">Review reports and messages. Sender details are available only in this protected workspace.</p><label className="form-field admin-feedback-filter"><span>Status</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All statuses</option><option>NEW</option><option>REVIEWED</option><option>RESOLVED</option><option>DISMISSED</option></select></label>{error && <StatePanel kind="error" title="Could not complete that action" detail={error} />}{items.length ? <div className="admin-feedback-list">{items.map((item) => <article className="admin-feedback-item" key={item.id}><header><span className="eyebrow">{item.type}{item.targetType ? ` · ${item.targetType}` : ''}</span><span className={`feedback-status feedback-status--${item.status.toLowerCase()}`}>{item.status}</span></header><p>{item.message}</p><small>{item.name || 'No name'}{item.email ? ` · ${item.email}` : ''} · {new Date(item.createdAt).toLocaleString()}</small>{item.targetId && <small>Content ID: {item.targetId}</small>}<div>{['NEW', 'REVIEWED', 'RESOLVED', 'DISMISSED'].filter((status) => status !== item.status).map((status) => <button key={status} type="button" className="button button--secondary" disabled={busy === item.id} onClick={() => void update(item, status)}>{status === 'REVIEWED' ? 'Mark reviewed' : status === 'RESOLVED' ? 'Resolve' : status === 'DISMISSED' ? 'Dismiss' : 'Reopen'}</button>)}<button className="button button--quiet" type="button" disabled={busy === item.id} onClick={() => void remove(item)}>Delete</button></div></article>)}</div> : !error && <StatePanel kind="empty" title="No submissions here" detail="New feedback and reports will appear in this queue." />}</div>;
+}

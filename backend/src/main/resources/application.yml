@@ -1,10 +1,14 @@
 spring:
+  config:
+    import:
+      - "optional:file:.env[.properties]"
+      - "optional:file:../.env[.properties]"
   application:
     name: pahadika-api
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/pahadika}
     username: ${DATABASE_USERNAME:pahadika}
-    password: ${DATABASE_PASSWORD:}
+    password: ${DATABASE_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
@@ -19,8 +23,8 @@ spring:
     default-property-inclusion: non_null
   servlet:
     multipart:
-      max-file-size: ${MEDIA_MAX_IMAGE_SIZE:5MB}
-      max-request-size: ${MEDIA_MAX_REQUEST_SIZE:6MB}
+      max-file-size: ${MEDIA_MAX_UPLOAD_FILE_SIZE:55MB}
+      max-request-size: ${MEDIA_MAX_REQUEST_SIZE:56MB}
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:587}
@@ -34,7 +38,7 @@ spring:
             enable: ${SMTP_STARTTLS:true}
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:8081}
   error:
     include-message: never
     include-binding-errors: never
@@ -63,6 +67,7 @@ springdoc:
 
 pahadika:
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  frontend-origins: ${FRONTEND_ORIGINS:${FRONTEND_ORIGIN:http://localhost:5173,http://127.0.0.1:5173}}
   security:
     jwt:
       issuer: ${JWT_ISSUER:pahadika-api}
@@ -79,6 +84,8 @@ pahadika:
       local-root: ${MEDIA_STORAGE_ROOT:./var/pahadika-media}
     max-image-bytes: ${MEDIA_MAX_IMAGE_BYTES:5242880}
     max-image-pixels: ${MEDIA_MAX_IMAGE_PIXELS:40000000}
+    max-audio-bytes: ${MEDIA_MAX_AUDIO_BYTES:26214400}
+    max-video-bytes: ${MEDIA_MAX_VIDEO_BYTES:52428800}
   bootstrap:
     admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}

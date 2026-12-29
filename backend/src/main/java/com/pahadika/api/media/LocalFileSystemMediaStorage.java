@@ -17,7 +17,7 @@ public class LocalFileSystemMediaStorage implements MediaStorage {
         Files.createDirectories(this.root);
     }
     private Path resolve(String key) {
-        if (!key.matches("[a-f0-9-]{36}\\.(jpg|png)")) throw new IllegalArgumentException("Invalid generated storage key");
+        if (!key.matches("[a-f0-9-]{36}\\.(jpg|png|mp3|m4a|ogg|wav|webm|mp4)")) throw new IllegalArgumentException("Invalid generated storage key");
         Path path = root.resolve(key).normalize();
         if (!path.startsWith(root)) throw new IllegalArgumentException("Storage path escaped its root");
         return path;

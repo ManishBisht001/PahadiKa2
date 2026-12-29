@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -23,14 +24,16 @@ public class AuthController {
     private static final String COOKIE = "pahadika_refresh";
     private final IdentityService identities;
     private final Duration refreshTtl;
-    private final String frontendOrigin;
+    private final Set<String> frontendOrigins;
     private final boolean secureCookie;
 
     public AuthController(IdentityService identities,
             @Value("${pahadika.security.jwt.refresh-token-ttl}") Duration refreshTtl,
-            @Value("${pahadika.frontend-origin}") String frontendOrigin,
+            @Value("${pahadika.frontend-origins}") String frontendOrigins,
             @Value("${pahadika.security.refresh-cookie.secure}") boolean secureCookie) {
-        this.identities = identities; this.refreshTtl = refreshTtl; this.frontendOrigin = frontendOrigin; this.secureCookie = secureCookie;
+        this.identities = identities; this.refreshTtl = refreshTtl;
+        this.frontendOrigins = Arrays.stream(frontendOrigins.split(",")).map(String::trim).filter(value -> !value.isEmpty()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        this.secureCookie = secureCookie;
     }
 
     @PostMapping("/register")
@@ -87,7 +90,7 @@ public class AuthController {
     }
 
     private void requireTrustedOrigin(HttpServletRequest request) {
-        if (!frontendOrigin.equals(request.getHeader("Origin")) || !"1".equals(request.getHeader("X-Pahadika-Auth"))) {
+        if (!frontendOrigins.contains(request.getHeader("Origin")) || !"1".equals(request.getHeader("X-Pahadika-Auth"))) {
             throw new com.pahadika.api.common.api.ApiException(HttpStatus.FORBIDDEN, "UNTRUSTED_AUTH_REQUEST", "This session request was rejected.");
         }
     }

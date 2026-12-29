@@ -35,8 +35,9 @@ public class LocationController {
     @GetMapping("/places")
     public PageResponse<PlaceSummary> places(@RequestParam(required = false) String search,
             @RequestParam(required = false) String district, @RequestParam(required = false) String category,
+            @RequestParam(defaultValue = "false") Boolean hidden,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "12") int size) {
-        return locations.places(search, district, category, page, size, false);
+        return locations.places(search, district, category, page, size, false, hidden);
     }
 
     @GetMapping("/places/{slug}")

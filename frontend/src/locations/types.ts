@@ -42,8 +42,13 @@ export interface PlaceSummary {
   coverMediaId: string | null;
   coverImageUrl: string | null;
   coverAltText: string | null;
+  coverCreditName: string | null;
+  coverSourceUrl: string | null;
+  coverLicenseName: string | null;
+  coverLicenseUrl: string | null;
   verificationStatus: 'UNVERIFIED' | 'NEEDS_REVIEW' | 'VERIFIED';
   demo: boolean;
+  hiddenPlace: boolean;
 }
 
 export interface PlacePhoto {
@@ -55,6 +60,8 @@ export interface PlacePhoto {
   sourceUrl: string | null;
   licenseName: string | null;
   licenseUrl: string | null;
+  mediaType: 'PHOTO' | 'VIDEO';
+  contentType: string;
 }
 
 export interface Place extends PlaceSummary {

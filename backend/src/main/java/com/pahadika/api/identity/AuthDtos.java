@@ -15,8 +15,9 @@ public final class AuthDtos {
     public record ForgotPasswordRequest(@NotBlank @Email String email) { }
     public record ResetPasswordRequest(@NotBlank String token, @NotBlank @Size(min = 12, max = 128) String newPassword) { }
     public record AuthResponse(String accessToken, long expiresIn, UserProfile user) { }
-    public record UserProfile(UUID id, String username, String email, String bio, String profilePhotoUrl, List<String> roles) { }
-    public record PublicUserProfile(UUID id, String username, String bio, String profilePhotoUrl) { }
-    public record UpdateProfileRequest(@NotBlank @Size(min = 3, max = 40) String username, @Size(max = 500) String bio) { }
+    public record UserProfile(UUID id, String username, String displayName, String email, String bio, String profilePhotoUrl, List<String> roles) { }
+    public record PublicUserProfile(UUID id, String username, String displayName, String bio, String profilePhotoUrl) { }
+    public record UpdateProfileRequest(@NotBlank @Size(min = 3, max = 40) String username, @Size(max = 80) String displayName, @Size(max = 500) String bio) { }
+    public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 12, max = 128) String newPassword) { }
     public record MessageResponse(String message) { }
 }

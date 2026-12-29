@@ -27,4 +27,11 @@ public class ProfileController {
     public UserProfile update(JwtAuthenticationToken principal, @Valid @RequestBody AuthDtos.UpdateProfileRequest body) {
         return identities.updateProfile(UUID.fromString(principal.getToken().getSubject()), body);
     }
+
+    @org.springframework.web.bind.annotation.PostMapping("/me/password")
+    public org.springframework.http.ResponseEntity<Void> changePassword(JwtAuthenticationToken principal,
+            @Valid @RequestBody AuthDtos.ChangePasswordRequest body) {
+        identities.changePassword(UUID.fromString(principal.getToken().getSubject()), body);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
 }

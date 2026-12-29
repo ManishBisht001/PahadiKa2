@@ -59,8 +59,9 @@ public class AdminLocationController {
     @GetMapping("/places")
     public PageResponse<PlaceSummary> places(@RequestParam(required = false) String search,
             @RequestParam(required = false) String district, @RequestParam(required = false) String category,
+            @RequestParam(required = false) Boolean hidden,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        return locations.places(search, district, category, page, size, true);
+        return locations.places(search, district, category, page, size, true, hidden);
     }
 
     @GetMapping("/places/{id}")

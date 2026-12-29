@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.text.Normalizer;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,7 +46,7 @@ public class LocationService {
         List<Object> pageArgs = new ArrayList<>(args); pageArgs.add(size); pageArgs.add((long) page * size);
         String countPlaces = admin
                 ? "(SELECT count(*) FROM tourist_places p WHERE p.district_id=d.id AND p.active=true)"
-                : "(SELECT count(*) FROM tourist_places p WHERE p.district_id=d.id AND p.active=true AND p.publication_state='PUBLISHED')";
+                : "(SELECT count(*) FROM tourist_places p WHERE p.district_id=d.id AND p.active=true AND p.publication_state='PUBLISHED' AND p.is_hidden_place=false)";
         List<DistrictDto> items = jdbc.query("""
                 SELECT d.*, %s AS place_count
                 FROM districts d
@@ -62,7 +63,7 @@ public class LocationService {
     private DistrictDto districtBySlug(String slug, boolean admin) {
         List<DistrictDto> rows = jdbc.query("""
                 SELECT d.*, (SELECT count(*) FROM tourist_places p WHERE p.district_id=d.id AND p.active=true
-                  AND (? OR p.publication_state='PUBLISHED')) AS place_count
+                  AND (? OR (p.publication_state='PUBLISHED' AND p.is_hidden_place=false))) AS place_count
                 FROM districts d WHERE d.slug=? AND (? OR (d.active=true AND d.publication_state='PUBLISHED'))
                 """, this::mapDistrict, admin, checkedSlug(slug), admin);
         if (rows.isEmpty()) throw notFound("DISTRICT_NOT_FOUND", "The requested district was not found.");
@@ -76,6 +77,11 @@ public class LocationService {
     }
 
     public PageResponse<PlaceSummary> places(String search, String districtSlug, String category, int page, int size, boolean admin) {
+        return places(search, districtSlug, category, page, size, admin, admin ? null : false);
+    }
+
+    public PageResponse<PlaceSummary> places(String search, String districtSlug, String category, int page, int size,
+            boolean admin, Boolean hiddenPlace) {
         validatePage(page, size);
         StringBuilder where = new StringBuilder(admin ? " WHERE 1=1" : " WHERE p.active=true AND p.publication_state='PUBLISHED' AND d.active=true AND d.publication_state='PUBLISHED'");
         List<Object> args = new ArrayList<>();
@@ -84,15 +90,23 @@ public class LocationService {
             String term = like(search); args.add(term); args.add(term); args.add(term);
         }
         if (notBlank(districtSlug)) { where.append(" AND d.slug=?"); args.add(checkedSlug(districtSlug)); }
-        if (notBlank(category)) { where.append(" AND p.category=?"); args.add(checkedCategory(category)); }
+        if (hiddenPlace != null) { where.append(" AND p.is_hidden_place=?"); args.add(hiddenPlace); }
+        if (notBlank(category)) {
+            List<String> categories = checkedCategories(category);
+            where.append(" AND p.category IN (").append(String.join(",", java.util.Collections.nCopies(categories.size(), "?"))).append(")");
+            args.addAll(categories);
+        }
         Long total = jdbc.queryForObject("SELECT count(*) FROM tourist_places p JOIN districts d ON d.id=p.district_id" + where, Long.class, args.toArray());
         List<Object> pageArgs = new ArrayList<>(args); pageArgs.add(size); pageArgs.add((long) page * size);
         List<PlaceSummary> items = jdbc.query("""
                 SELECT p.id,p.slug,p.name,d.slug AS district_slug,d.name AS district_name,p.category,p.summary,
-                  photo.media_asset_id AS cover_media_id,photo.alt_text AS cover_alt_text,p.verification_status,p.is_demo
+                  photo.media_asset_id AS cover_media_id,photo.alt_text AS cover_alt_text,
+                  photo.credit_name AS cover_credit_name,photo.source_url AS cover_source_url,
+                  photo.license_name AS cover_license_name,photo.license_url AS cover_license_url,
+                  p.verification_status,p.is_demo,p.is_hidden_place
                 FROM tourist_places p JOIN districts d ON d.id=p.district_id
                 LEFT JOIN LATERAL (
-                  SELECT pm.media_asset_id,pm.alt_text FROM place_media pm
+                  SELECT pm.media_asset_id,pm.alt_text,pm.credit_name,pm.source_url,pm.license_name,pm.license_url FROM place_media pm
                   JOIN media_assets m ON m.id=pm.media_asset_id
                   WHERE pm.place_id=p.id AND pm.active=true AND (? OR m.publication_state='PUBLIC')
                   ORDER BY pm.display_order LIMIT 1
@@ -101,7 +115,8 @@ public class LocationService {
                 """.formatted(where), (rs, row) -> new PlaceSummary(rs.getObject("id", UUID.class), rs.getString("slug"), rs.getString("name"),
                 rs.getString("district_slug"), rs.getString("district_name"), rs.getString("category"), rs.getString("summary"),
                 rs.getObject("cover_media_id", UUID.class), mediaUrl(rs.getObject("cover_media_id", UUID.class)), rs.getString("cover_alt_text"),
-                rs.getString("verification_status"), rs.getBoolean("is_demo")), prepend(admin, pageArgs).toArray());
+                rs.getString("cover_credit_name"), rs.getString("cover_source_url"), rs.getString("cover_license_name"), rs.getString("cover_license_url"),
+                rs.getString("verification_status"), rs.getBoolean("is_demo"), rs.getBoolean("is_hidden_place")), prepend(admin, pageArgs).toArray());
         return page(items, page, size, total);
     }
 
@@ -109,7 +124,7 @@ public class LocationService {
         String checked = checkedSlug(slug);
         List<UUID> ids = jdbc.query("SELECT id FROM districts WHERE slug=? AND (? OR (active=true AND publication_state='PUBLISHED'))", (rs, row) -> rs.getObject(1, UUID.class), checked, admin);
         if (ids.isEmpty()) throw notFound("DISTRICT_NOT_FOUND", "The requested district was not found.");
-        return places(search, checked, category, page, size, admin);
+        return places(search, checked, category, page, size, admin, admin ? null : false);
     }
 
     public PlaceDto place(String slug) { return placeBySlug(slug, false); }
@@ -181,7 +196,7 @@ public class LocationService {
     public PlaceDto createPlace(PlaceWrite body, UUID actorId) {
         validatePlace(body); ensureActiveDistrict(body.districtId()); assertPhotoMedia(body.photos(), actorId);
         try {
-            UUID id = insertPlace(body);
+            UUID id = insertPlace(body, availableSlug(body.slug(), body.name(), null));
             replacePhotos(id, body.photos(), List.of(), actorId);
             return placeById(id);
         } catch (DuplicateKeyException exception) { throw conflict("PLACE_EXISTS", "A tourist place with that slug already exists."); }
@@ -189,17 +204,18 @@ public class LocationService {
 
     @Transactional
     public PlaceDto updatePlace(UUID id, PlaceWrite body, UUID actorId) {
-        validatePlace(body); placeById(id); ensureActiveDistrict(body.districtId()); assertPhotoMedia(body.photos(), actorId);
+        validatePlace(body); PlaceDto existing = placeById(id); ensureActiveDistrict(body.districtId()); assertPhotoMedia(body.photos(), actorId);
+        String slug = notBlank(body.slug()) ? checkedSlug(body.slug()) : existing.slug();
         List<UUID> oldMedia = jdbc.query("SELECT media_asset_id FROM place_media WHERE place_id=?", (rs, row) -> rs.getObject(1, UUID.class), id);
         try {
             jdbc.update("""
                     UPDATE tourist_places SET district_id=?,slug=?,name=?,category=?,summary=?,description=?,history=?,interesting_facts=?,
                       address=?,latitude=?,longitude=?,coordinate_source_url=?,best_time_to_visit=?,how_to_reach=?,nearby_attractions=?,
-                      source_url=?,verification_status=?,publication_state=?,active=?,is_demo=false,updated_at=now() WHERE id=?
-                    """, body.districtId(), body.slug(), body.name().trim(), body.category(), body.summary().trim(), clean(body.description()),
+                      source_url=?,verification_status=?,publication_state=?,active=?,is_hidden_place=?,is_demo=false,updated_at=now() WHERE id=?
+                    """, body.districtId(), slug, body.name().trim(), body.category(), body.summary().trim(), clean(body.description()),
                     clean(body.history()), clean(body.interestingFacts()), clean(body.address()), body.latitude(), body.longitude(),
                     safeUrl(body.coordinateSourceUrl()), clean(body.bestTimeToVisit()), clean(body.howToReach()), clean(body.nearbyAttractions()),
-                    safeUrl(body.sourceUrl()), body.verificationStatus(), body.publicationState(), body.active(), id);
+                    safeUrl(body.sourceUrl()), body.verificationStatus(), body.publicationState(), body.active(), Boolean.TRUE.equals(body.hiddenPlace()), id);
         } catch (DuplicateKeyException exception) { throw conflict("PLACE_EXISTS", "A tourist place with that slug already exists."); }
         if (body.photos() != null) replacePhotos(id, body.photos(), oldMedia, actorId);
         syncAll(oldMedia);
@@ -215,16 +231,16 @@ public class LocationService {
         syncAll(assets);
     }
 
-    private UUID insertPlace(PlaceWrite body) {
+    private UUID insertPlace(PlaceWrite body, String slug) {
         return jdbc.queryForObject("""
                 INSERT INTO tourist_places(district_id,slug,name,category,summary,description,history,interesting_facts,address,
                   latitude,longitude,coordinate_source_url,best_time_to_visit,how_to_reach,nearby_attractions,source_url,
-                  verification_status,publication_state,active,is_demo)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,false) RETURNING id
-                """, UUID.class, body.districtId(), body.slug(), body.name().trim(), body.category(), body.summary().trim(),
+                  verification_status,publication_state,active,is_hidden_place,is_demo)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,false) RETURNING id
+                """, UUID.class, body.districtId(), slug, body.name().trim(), body.category(), body.summary().trim(),
                 clean(body.description()), clean(body.history()), clean(body.interestingFacts()), clean(body.address()), body.latitude(),
                 body.longitude(), safeUrl(body.coordinateSourceUrl()), clean(body.bestTimeToVisit()), clean(body.howToReach()),
-                clean(body.nearbyAttractions()), safeUrl(body.sourceUrl()), body.verificationStatus(), body.publicationState(), body.active());
+                clean(body.nearbyAttractions()), safeUrl(body.sourceUrl()), body.verificationStatus(), body.publicationState(), body.active(), Boolean.TRUE.equals(body.hiddenPlace()));
     }
 
     private void replacePhotos(UUID placeId, List<LocationDtos.PlacePhotoWrite> photos, List<UUID> oldMedia, UUID actorId) {
@@ -251,7 +267,7 @@ public class LocationService {
 
     private void assertMediaAttachable(UUID mediaId, UUID actorId) {
         if (mediaId == null) return;
-        Boolean allowed = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM media_assets WHERE id=? AND (owner_id=? OR publication_state='PUBLIC'))", Boolean.class, mediaId, actorId);
+        Boolean allowed = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM media_assets WHERE id=? AND media_kind='CONTENT_PHOTO' AND (owner_id=? OR publication_state='PUBLIC'))", Boolean.class, mediaId, actorId);
         if (!Boolean.TRUE.equals(allowed)) throw notFound("MEDIA_NOT_FOUND", "The requested media was not found or cannot be attached.");
     }
 
@@ -264,6 +280,15 @@ public class LocationService {
                     JOIN districts d ON d.id=p.district_id
                     WHERE pm.media_asset_id=m.id AND pm.active=true AND p.active=true AND p.publication_state='PUBLISHED'
                       AND d.active=true AND d.publication_state='PUBLISHED')
+                  OR EXISTS(SELECT 1 FROM culture_topics t JOIN culture_categories c ON c.id=t.category_id WHERE t.cover_media_id=m.id AND t.active AND t.publication_state='PUBLISHED' AND c.active)
+                  OR EXISTS(SELECT 1 FROM culture_comparisons x LEFT JOIN culture_categories c ON c.id=x.category_id WHERE (x.historical_media_id=m.id OR x.present_media_id=m.id) AND x.active AND x.publication_state='PUBLISHED' AND (c.id IS NULL OR c.active))
+                  OR EXISTS(SELECT 1 FROM language_lessons l JOIN languages lang ON lang.id=l.language_id JOIN language_categories c ON c.id=l.category_id WHERE (l.audio_media_id=m.id OR l.cover_media_id=m.id) AND l.active AND l.publication_state='PUBLISHED' AND lang.active AND lang.publication_state='PUBLISHED' AND c.active AND c.publication_state='PUBLISHED')
+                  OR EXISTS(SELECT 1 FROM stories s WHERE (s.cover_media_id=m.id OR s.audio_media_id=m.id) AND s.active AND s.publication_state='PUBLISHED')
+                  OR EXISTS(SELECT 1 FROM admin_gallery_media g JOIN community_categories c ON c.id=g.category_id WHERE g.media_asset_id=m.id AND g.active AND g.publication_state='PUBLISHED' AND c.active)
+                  OR EXISTS(SELECT 1 FROM festivals f WHERE f.cover_media_id=m.id AND f.active AND f.publication_state='PUBLISHED')
+                  OR EXISTS(SELECT 1 FROM news_items n WHERE n.cover_media_id=m.id AND n.active AND n.publication_state='PUBLISHED')
+                  OR EXISTS(SELECT 1 FROM homepage_hero_slides h WHERE h.media_asset_id=m.id AND h.active)
+                  OR EXISTS(SELECT 1 FROM community_submissions cs WHERE (cs.media_asset_id=m.id OR cs.cover_media_asset_id=m.id) AND cs.status='APPROVED' AND cs.is_published)
                   THEN 'PUBLIC' ELSE 'PRIVATE' END
                 WHERE m.id=? AND m.media_kind <> 'HERO_DEMO'
                 """, mediaId);
@@ -276,7 +301,7 @@ public class LocationService {
     }
 
     private void validatePlace(PlaceWrite body) {
-        checkedSlug(body.slug()); checkedCategory(body.category()); checkedStatus(body.verificationStatus()); checkedPublication(body.publicationState());
+        if (notBlank(body.slug())) checkedSlug(body.slug()); checkedCategory(body.category()); checkedStatus(body.verificationStatus()); checkedPublication(body.publicationState());
         if ((body.latitude() == null) != (body.longitude() == null)) throw invalid("Latitude and longitude must both be provided or both be empty.");
         if (body.latitude() != null && (body.latitude().compareTo(java.math.BigDecimal.valueOf(-90)) < 0
                 || body.latitude().compareTo(java.math.BigDecimal.valueOf(90)) > 0
@@ -297,13 +322,15 @@ public class LocationService {
     private PlaceDto mapPlace(ResultSet rs, boolean includePrivatePhotos) throws SQLException {
         UUID id = rs.getObject("id", UUID.class);
         List<PlacePhoto> photos = jdbc.query("""
-                SELECT pm.id,pm.media_asset_id,pm.alt_text,pm.credit_name,pm.source_url,pm.license_name,pm.license_url
+                SELECT pm.id,pm.media_asset_id,pm.alt_text,pm.credit_name,pm.source_url,pm.license_name,pm.license_url,m.content_type
                 FROM place_media pm JOIN media_assets m ON m.id=pm.media_asset_id
                 WHERE pm.place_id=? AND pm.active=true AND (? OR m.publication_state='PUBLIC') ORDER BY pm.display_order
                 """, (photoRs, row) -> {
                     UUID mediaId = photoRs.getObject("media_asset_id", UUID.class);
+                    String contentType = photoRs.getString("content_type");
                     return new PlacePhoto(photoRs.getObject("id", UUID.class), mediaId, mediaUrl(mediaId), photoRs.getString("alt_text"),
-                            photoRs.getString("credit_name"), photoRs.getString("source_url"), photoRs.getString("license_name"), photoRs.getString("license_url"));
+                            photoRs.getString("credit_name"), photoRs.getString("source_url"), photoRs.getString("license_name"), photoRs.getString("license_url"),
+                            contentType != null && contentType.startsWith("video/") ? "VIDEO" : "PHOTO", contentType);
                 }, id, includePrivatePhotos);
         return new PlaceDto(id, rs.getString("slug"), rs.getString("name"), rs.getObject("district_id", UUID.class),
                 rs.getString("district_slug"), rs.getString("district_name"), rs.getString("category"), rs.getString("summary"),
@@ -311,7 +338,32 @@ public class LocationService {
                 rs.getBigDecimal("latitude"), rs.getBigDecimal("longitude"), rs.getString("coordinate_source_url"),
                 rs.getString("best_time_to_visit"), rs.getString("how_to_reach"), rs.getString("nearby_attractions"),
                 rs.getString("source_url"), rs.getString("verification_status"), rs.getBoolean("is_demo"),
-                rs.getString("publication_state"), rs.getBoolean("active"), photos);
+                rs.getString("publication_state"), rs.getBoolean("active"), rs.getBoolean("is_hidden_place"), photos);
+    }
+
+    private String availableSlug(String requested, String name, UUID excludingId) {
+        String base = notBlank(requested) ? checkedSlug(requested) : slugify(name);
+        String candidate = base;
+        int suffix = 2;
+        while (slugExists(candidate, excludingId)) {
+            String ending = "-" + suffix++;
+            candidate = base.substring(0, Math.min(base.length(), 120 - ending.length())) + ending;
+        }
+        return candidate;
+    }
+
+    private boolean slugExists(String slug, UUID excludingId) {
+        Boolean exists = excludingId == null
+                ? jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM tourist_places WHERE slug=?)", Boolean.class, slug)
+                : jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM tourist_places WHERE slug=? AND id<>?)", Boolean.class, slug, excludingId);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    private static String slugify(String value) {
+        String normalized = Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        return normalized.isBlank() ? "place" : normalized.substring(0, Math.min(normalized.length(), 120));
     }
 
     private DistrictDto mapDistrict(ResultSet rs, int row) throws SQLException {
@@ -334,6 +386,13 @@ public class LocationService {
         String normalized = value == null ? "" : value.toUpperCase(Locale.ROOT);
         if (!CATEGORIES.contains(normalized)) throw invalid("Choose a supported tourist place category.");
         return normalized;
+    }
+    private static List<String> checkedCategories(String value) {
+        return java.util.Arrays.stream(value.split(",", -1))
+                .map(String::trim)
+                .map(LocationService::checkedCategory)
+                .distinct()
+                .toList();
     }
     private static String checkedStatus(String value) {
         if (value == null || !VERIFICATION.contains(value)) throw invalid("Choose a supported verification status.");

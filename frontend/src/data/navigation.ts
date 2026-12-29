@@ -40,21 +40,28 @@ export const navigationItems: NavigationItem[] = [
     path: '/boli-sikho',
     icon: 'speech',
     eyebrow: 'Regional languages',
-    description: 'A planned learning space for Kumaoni, Garhwali, Jaunsari, and the voices behind them.',
+    description: 'Learn from published lessons, language context, and pronunciation resources across Uttarakhand.',
   },
   {
     label: 'Pahadi Rang',
     path: '/pahadi-rang',
     icon: 'gallery',
     eyebrow: 'Gallery & creators',
-    description: 'A planned collection of photographs, music, dance, performances, and community creators.',
+    description: 'Browse approved photographs, videos, and community contributions from Uttarakhand.',
+  },
+  {
+    label: 'Video gallery',
+    path: '/videos',
+    icon: 'gallery',
+    eyebrow: 'Published videos',
+    description: 'Watch videos published by the PahadiKa team.',
   },
   {
     label: 'Sanskriti Gyan',
     path: '/sanskriti-gyan',
     icon: 'book',
     eyebrow: 'Culture & heritage',
-    description: 'A planned learning library for traditions, everyday life, arts, food, and heritage.',
+    description: 'Explore source-linked culture topics, Then vs Now comparisons, and traditional stories.',
   },
   {
     label: 'Gyan Pariksha',
@@ -68,20 +75,22 @@ export const navigationItems: NavigationItem[] = [
     path: '/lok-utsav',
     icon: 'festival',
     eyebrow: 'Festivals & calendar',
-    description: 'A planned calendar for festivals, local customs, dates, and the stories behind them.',
+    description: 'Browse published festivals, regional dates, and their stories.',
   },
   {
     label: 'Pahadi Samachar',
     path: '/pahadi-samachar',
     icon: 'news',
     eyebrow: 'News & updates',
-    description: 'A planned place for cultural events, local achievements, tourism, and sourced updates.',
+    description: 'Read published PahadiKa news and sourced updates.',
   },
 ];
 
 export const accountNavigationItems: NavigationItem[] = [
   { label: 'Login / Register', path: '/login', icon: 'login', eyebrow: 'Your account', description: 'Sign in or create a PahadiKa account.' },
   { label: 'My Profile', path: '/profile', icon: 'user', eyebrow: 'Your account', description: 'Manage your username, introduction, and profile photo.' },
-  { label: 'My Wishlist', path: '/wishlist', icon: 'heart', eyebrow: 'Your saved stories', description: 'A placeholder for places and stories you want to remember.' },
+  { label: 'My Wishlist', path: '/wishlist', icon: 'heart', eyebrow: 'Your saved stories', description: 'Keep saved places, stories, and festivals together.' },
+  { label: 'Share a contribution', path: '/community/submit', icon: 'gallery', eyebrow: 'Community', description: 'Submit a photograph, video, story, or local knowledge for review.' },
+  { label: 'My submissions', path: '/community/submissions', icon: 'book', eyebrow: 'Community', description: 'Check your submission status and review feedback.' },
 ];
 

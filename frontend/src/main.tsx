@@ -4,6 +4,8 @@ import App from './app/App';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/locations.css';
+import './styles/culture.css';
+import './styles/community.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { apiUrl } from '../../auth/AuthContext';
+import { fetchApiJson } from '../../locations/api';
 import Card from '../../components/ui/Card';
 import StatePanel from '../../components/ui/StatePanel';
 import { placeCategories, type District, type PageResponse, type PlaceSummary } from '../../locations/types';
-import { PlaceCard } from './LocationCards';
+import { LocationImage, PlaceCard } from './LocationCards';
 import { Pagination } from './PlacesPage';
 
 export default function DistrictDetailPage() {
@@ -16,11 +16,11 @@ export default function DistrictDetailPage() {
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [placeLoading, setPlaceLoading] = useState(true);
+  const [placeError, setPlaceError] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
-    const controller = new AbortController(); setLoading(true);
-    void fetch(apiUrl(`/districts/${encodeURIComponent(districtSlug)}`), { signal: controller.signal })
-      .then(async (response) => { if (!response.ok) throw new Error('This district could not be found.'); return await response.json() as District; })
+    const controller = new AbortController(); setLoading(true); setError('');
+    void fetchApiJson<District>(`/districts/${encodeURIComponent(districtSlug)}`, { signal: controller.signal })
       .then(setDistrict)
       .catch((reason) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'This district could not be loaded.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -29,11 +29,10 @@ export default function DistrictDetailPage() {
   useEffect(() => {
     const controller = new AbortController(); const params = new URLSearchParams({ page: String(page), size: '12' });
     if (search.trim()) params.set('search', search.trim()); if (category) params.set('category', category);
-    setPlaceLoading(true);
-    void fetch(apiUrl(`/districts/${encodeURIComponent(districtSlug)}/places?${params}`), { signal: controller.signal })
-      .then(async (response) => { if (!response.ok) throw new Error('Places for this district could not be loaded.'); return await response.json() as PageResponse<PlaceSummary>; })
+    setPlaceLoading(true); setPlaceError('');
+    void fetchApiJson<PageResponse<PlaceSummary>>(`/districts/${encodeURIComponent(districtSlug)}/places?${params}`, { signal: controller.signal })
       .then(setPlaces)
-      .catch(() => { if (!controller.signal.aborted) setPlaces(null); })
+      .catch((reason) => { if (!controller.signal.aborted) { setPlaces(null); setPlaceError(reason instanceof Error ? reason.message : 'Places for this district could not be loaded.'); } })
       .finally(() => { if (!controller.signal.aborted) setPlaceLoading(false); });
     return () => controller.abort();
   }, [districtSlug, search, category, page]);
@@ -43,7 +42,7 @@ export default function DistrictDetailPage() {
   return <div className="page page--explore">
     <div className="location-breadcrumb"><Link to="/explore">Explore Uttarakhand</Link><span aria-hidden="true">/</span><span>{district.name}</span></div>
     <section className="district-hero">
-      {district.coverImageUrl && <img className="district-hero__image" src={apiUrl(district.coverImageUrl)} alt={district.coverAltText ?? `Temporary cover photograph for ${district.name}`} />}
+      <LocationImage src={district.coverImageUrl} imageClassName="district-hero__image" alt={district.coverAltText ?? `Illustrative Uttarakhand photograph for ${district.name}`} fallback="✳" loading="eager" />
       <div className="district-hero__content"><p className="eyebrow">District profile · {district.placeCount} published {district.placeCount === 1 ? 'place' : 'places'}</p><h1>{district.name}<br /><em>in Uttarakhand.</em></h1><p>{district.introduction}</p><span className={`verification-badge verification-badge--${district.verificationStatus.toLowerCase().replace('_', '-')}`}>{district.verificationStatus === 'VERIFIED' ? 'Verified profile' : 'Demo content · review needed'}</span></div>
       {district.coverCreditName && district.coverSourceUrl && <p className="district-hero__credit">Temporary demo photo · <a href={district.coverSourceUrl} target="_blank" rel="noreferrer">{district.coverCreditName}</a>{district.coverLicenseName && ` · ${district.coverLicenseName}`}</p>}
     </section>
@@ -57,7 +56,8 @@ export default function DistrictDetailPage() {
       <div className="section-heading"><div><p className="eyebrow">Explore {district.name}</p><h2 id="district-places-title">Places connected to this district.</h2></div><Link className="inline-link" to="/explore/places">All places <span aria-hidden="true">↗</span></Link></div>
       <div className="location-toolbar location-toolbar--filters"><label className="form-field"><span>Search places</span><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search this district" /></label><label className="form-field"><span>Category</span><select value={category} onChange={(event) => { setCategory(event.target.value); setPage(0); }}><option value="">All categories</option>{placeCategories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label></div>
       {placeLoading && <StatePanel kind="loading" title="Loading places" detail="Reading published destination records for this district." />}
-      {!placeLoading && !places?.items.length && <StatePanel kind="empty" title="No places match" detail="Try another search or category." />}
+      {placeError && <StatePanel kind="error" title="District places unavailable" detail={placeError} />}
+      {!placeLoading && !placeError && !places?.items.length && <StatePanel kind="empty" title="No places match" detail="Try another search or category." />}
       {!placeLoading && !!places?.items.length && <><div className="location-grid">{places.items.map((place) => <PlaceCard key={place.id} place={place} />)}</div><Pagination page={page} totalPages={places.totalPages} onChange={setPage} /></>}
     </section>
     <section className="district-related" aria-label="More districts"><div className="section-heading"><div><p className="eyebrow">Keep exploring</p><h2>There are more districts to know.</h2></div><Link className="inline-link" to="/explore">See all districts <span aria-hidden="true">↗</span></Link></div><div className="district-related__note"><span aria-hidden="true">✳</span><p>District and place notes with “review needed” labels are temporary examples. Source records are available on each destination profile.</p></div></section>

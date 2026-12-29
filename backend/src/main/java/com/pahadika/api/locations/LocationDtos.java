@@ -24,17 +24,18 @@ public final class LocationDtos {
 
     public record PlaceSummary(UUID id, String slug, String name, String districtSlug, String districtName,
             String category, String summary, UUID coverMediaId, String coverImageUrl,
-            String coverAltText, String verificationStatus, boolean demo) { }
+            String coverAltText, String coverCreditName, String coverSourceUrl, String coverLicenseName,
+            String coverLicenseUrl, String verificationStatus, boolean demo, boolean hiddenPlace) { }
 
     public record PlacePhoto(UUID id, UUID mediaId, String imageUrl, String altText, String creditName,
-            String sourceUrl, String licenseName, String licenseUrl) { }
+            String sourceUrl, String licenseName, String licenseUrl, String mediaType, String contentType) { }
 
     public record PlaceDto(UUID id, String slug, String name, UUID districtId, String districtSlug,
             String districtName, String category, String summary, String description, String history,
             String interestingFacts, String address, BigDecimal latitude, BigDecimal longitude,
             String coordinateSourceUrl, String bestTimeToVisit, String howToReach, String nearbyAttractions,
             String sourceUrl, String verificationStatus, boolean demo, String publicationState,
-            boolean active, List<PlacePhoto> photos) { }
+            boolean active, boolean hiddenPlace, List<PlacePhoto> photos) { }
 
     public record PlacePhotoWrite(@NotNull UUID mediaId, @NotBlank @Size(max = 300) String altText,
             @Size(max = 180) String creditName, @Size(max = 800) String sourceUrl,
@@ -61,7 +62,7 @@ public final class LocationDtos {
 
     public record PlaceWrite(
             @NotNull UUID districtId,
-            @NotBlank @Pattern(regexp = "[a-z0-9]+(-[a-z0-9]+)*", message = "Use a lowercase URL slug with hyphens.")
+            @Pattern(regexp = "|[a-z0-9]+(-[a-z0-9]+)*", message = "Use a lowercase URL slug with hyphens.")
             @Size(max = 120) String slug,
             @NotBlank @Size(max = 180) String name,
             @NotBlank @Pattern(regexp = "TEMPLE|LAKE|TREKKING|NATURE|HERITAGE|ADVENTURE|OTHER") String category,
@@ -80,5 +81,6 @@ public final class LocationDtos {
             @NotBlank @Pattern(regexp = "UNVERIFIED|NEEDS_REVIEW|VERIFIED") String verificationStatus,
             @NotBlank @Pattern(regexp = "DRAFT|PUBLISHED") String publicationState,
             @NotNull Boolean active,
+            Boolean hiddenPlace,
             @Size(max = 10) List<@Valid PlacePhotoWrite> photos) { }
 }

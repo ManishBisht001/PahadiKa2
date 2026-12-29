@@ -1,12 +1,20 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { apiUrl } from '../../auth/AuthContext';
 import { categoryLabel, type District, type PlaceSummary, verificationLabel } from '../../locations/types';
 
+export function LocationImage({ src, alt, fallback, imageClassName, loading = 'lazy' }: { src: string | null; alt: string; fallback: string; imageClassName?: string; loading?: 'eager' | 'lazy' }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (!src || failed) return <span className="location-card__image-fallback" aria-label={alt}>{fallback}</span>;
+  return <img className={imageClassName} src={apiUrl(src)} alt={alt} loading={loading} decoding="async" onError={() => setFailed(true)} />;
+}
+
 export function DistrictCard({ district }: { district: District }) {
   return <article className="location-card district-card">
     <Link className="location-card__image" to={`/explore/${district.slug}`} aria-label={`View ${district.name} district`}>
-      {district.coverImageUrl ? <img src={apiUrl(district.coverImageUrl)} alt={district.coverAltText ?? `${district.name} demo cover photograph`} loading="lazy" /> : <span className="location-card__image-fallback" aria-hidden="true">✳</span>}
-      <span className="location-card__image-tag">{district.demo ? 'Demo cover' : 'District'}</span>
+      <LocationImage src={district.coverImageUrl} alt={district.coverAltText ?? `Illustrative Uttarakhand photograph for ${district.name}`} fallback="✳" />
+      <span className="location-card__image-tag">{district.demo ? 'Illustrative photo' : 'District'}</span>
     </Link>
     <div className="location-card__body">
       <div className="location-card__eyebrow"><span>{district.placeCount} {district.placeCount === 1 ? 'place' : 'places'}</span><span>{verificationLabel(district.verificationStatus)}</span></div>
@@ -22,8 +30,8 @@ export function DistrictCard({ district }: { district: District }) {
 export function PlaceCard({ place }: { place: PlaceSummary }) {
   return <article className="location-card place-card">
     <Link className="location-card__image" to={`/explore/places/${place.slug}`} aria-label={`View ${place.name}`}>
-      {place.coverImageUrl ? <img src={apiUrl(place.coverImageUrl)} alt={place.coverAltText ?? `Demo photograph for ${place.name}`} loading="lazy" /> : <span className="location-card__image-fallback" aria-hidden="true">⌁</span>}
-      <span className="location-card__image-tag">{categoryLabel(place.category)}</span>
+      <LocationImage src={place.coverImageUrl} alt={place.coverAltText ?? `Photograph accompanying ${place.name}`} fallback="⌁" />
+      <span className="location-card__image-tag">{place.demo ? 'Illustrative photo' : categoryLabel(place.category)}</span>
     </Link>
     <div className="location-card__body">
       <div className="location-card__eyebrow"><Link to={`/explore/${place.districtSlug}`}>{place.districtName}</Link><span>{verificationLabel(place.verificationStatus)}</span></div>
@@ -31,5 +39,6 @@ export function PlaceCard({ place }: { place: PlaceSummary }) {
       <p>{place.summary}</p>
       <Link className="inline-link" to={`/explore/places/${place.slug}`}>View details <span aria-hidden="true">↗</span></Link>
     </div>
+    {place.coverCreditName && place.coverSourceUrl && <p className="location-card__credit">Photo: <a href={place.coverSourceUrl} target="_blank" rel="noreferrer">{place.coverCreditName}</a>{place.coverLicenseName && <> · {place.coverLicenseUrl ? <a href={place.coverLicenseUrl} target="_blank" rel="noreferrer">{place.coverLicenseName}</a> : place.coverLicenseName}</>}</p>}
   </article>;
 }

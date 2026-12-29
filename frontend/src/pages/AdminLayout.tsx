@@ -5,13 +5,14 @@ import AdminOverviewPage from './AdminOverviewPage';
 
 const sections = [
   { label: 'Dashboard overview', path: '/admin', icon: '⌂', roles: ['ADMIN', 'MODERATOR', 'SUPER_ADMIN'] },
-  { label: 'Districts & places', path: '/admin/locations', icon: '⌖', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { label: 'User management', path: '/admin/users', icon: '◉', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { label: 'Content management', path: '/admin/content', icon: '▤', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { label: 'Quiz management', path: '/admin/quizzes', icon: '?', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { label: 'Moderation', path: '/admin/moderation', icon: '◇', roles: ['MODERATOR', 'SUPER_ADMIN'] },
-  { label: 'Feedback', path: '/admin/feedback', icon: '✳', roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { label: 'Points configuration', path: '/admin/points', icon: '✦', roles: ['SUPER_ADMIN'] },
+  { label: 'Places', path: '/admin/locations', icon: '⌖', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { label: 'Pahadi Rang · Photos & videos', path: '/admin/gallery', icon: '▧', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { label: 'Boli Sikho · Stories · Sanskriti Gyan', path: '/admin/content', icon: '▤', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { label: 'Quiz', path: '/admin/quizzes', icon: '?', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { label: 'Festivals', path: '/admin/festivals', icon: '✺', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { label: 'News', path: '/admin/news', icon: '▤', roles: ['ADMIN', 'SUPER_ADMIN'] },
+  { label: 'Community moderation', path: '/admin/community', icon: '◇', roles: ['ADMIN', 'MODERATOR', 'SUPER_ADMIN'] },
+  { label: 'Feedback & reports', path: '/admin/feedback', icon: '✉', roles: ['ADMIN', 'MODERATOR', 'SUPER_ADMIN'] },
 ];
 
 export default function AdminLayout() {

@@ -88,12 +88,23 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionAwareJwtAuthenticationConverter converter, AuthenticationProvider provider) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
+                .httpBasic(httpBasic -> httpBasic.disable())
+                .formLogin(formLogin -> formLogin.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(provider)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/health", "/api/v1/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/homepage/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/search").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/districts/**", "/api/v1/places/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/culture/**", "/api/v1/languages/**", "/api/v1/stories/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/festivals/**", "/api/v1/news/**", "/api/v1/quizzes/**",
+                                "/api/v1/community/managed-gallery", "/api/v1/community/managed-gallery/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/quizzes/sessions", "/api/v1/quizzes/attempts").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/feedback").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/community/gallery", "/api/v1/community/gallery/**",
+                                "/api/v1/community/categories", "/api/v1/community/places/**", "/api/v1/community/experiences/**",
+                                "/api/v1/community/stories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/users/me").authenticated()
@@ -107,9 +118,11 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    CorsConfigurationSource corsConfigurationSource(@Value("${pahadika.frontend-origin}") String origin) {
+    CorsConfigurationSource corsConfigurationSource(@Value("${pahadika.frontend-origins}") String origins) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(origin));
+        List<String> allowedOrigins = java.util.Arrays.stream(origins.split(","))
+                .map(String::trim).filter(value -> !value.isEmpty()).toList();
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Pahadika-Auth"));
         config.setExposedHeaders(List.of("Content-Disposition"));

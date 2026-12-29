@@ -109,15 +109,15 @@ public class IdentityService {
     }
 
     public UserProfile profile(UUID id) {
-        List<UserProfile> rows = jdbc.query("SELECT u.id,u.username,u.email,u.bio,u.profile_image_media_id FROM users u WHERE u.id=? AND u.account_status='ACTIVE'",
-                (rs, n) -> profileFrom(rs.getObject("id", UUID.class), rs.getString("username"), rs.getString("email"), rs.getString("bio"), (UUID) rs.getObject("profile_image_media_id")), id);
+        List<UserProfile> rows = jdbc.query("SELECT u.id,u.username,COALESCE(NULLIF(u.display_name,''),u.username) display_name,u.email,u.bio,u.profile_image_media_id FROM users u WHERE u.id=? AND u.account_status='ACTIVE'",
+                (rs, n) -> profileFrom(rs.getObject("id", UUID.class), rs.getString("username"), rs.getString("display_name"), rs.getString("email"), rs.getString("bio"), (UUID) rs.getObject("profile_image_media_id")), id);
         if (rows.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "The requested user was not found.");
         return rows.getFirst();
     }
 
     public AuthDtos.PublicUserProfile publicProfile(UUID id) {
-        List<AuthDtos.PublicUserProfile> rows = jdbc.query("SELECT id,username,bio,profile_image_media_id FROM users WHERE id=? AND account_status='ACTIVE'",
-                (rs, n) -> new AuthDtos.PublicUserProfile(rs.getObject("id", UUID.class), rs.getString("username"), rs.getString("bio"),
+        List<AuthDtos.PublicUserProfile> rows = jdbc.query("SELECT id,username,COALESCE(NULLIF(display_name,''),username) display_name,bio,profile_image_media_id FROM users WHERE id=? AND account_status='ACTIVE'",
+                (rs, n) -> new AuthDtos.PublicUserProfile(rs.getObject("id", UUID.class), rs.getString("username"), rs.getString("display_name"), rs.getString("bio"),
                         rs.getObject("profile_image_media_id") == null ? null : "/media/" + rs.getObject("profile_image_media_id", UUID.class)), id);
         if (rows.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "The requested user was not found.");
         return rows.getFirst();
@@ -126,13 +126,22 @@ public class IdentityService {
     @Transactional
     public UserProfile updateProfile(UUID id, AuthDtos.UpdateProfileRequest request) {
         try {
-            int count = jdbc.update("UPDATE users SET username=?,bio=?,updated_at=now() WHERE id=? AND account_status='ACTIVE'",
-                    canonicalUsername(request.username()), request.bio() == null ? null : request.bio().trim(), id);
+            int count = jdbc.update("UPDATE users SET username=?,display_name=?,bio=?,updated_at=now() WHERE id=? AND account_status='ACTIVE'",
+                    canonicalUsername(request.username()), cleanDisplayName(request.displayName()), request.bio() == null ? null : request.bio().trim(), id);
             if (count == 0) throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "The account was not found.");
         } catch (DuplicateKeyException exception) {
             throw new ApiException(HttpStatus.CONFLICT, "USERNAME_EXISTS", "That username is already in use.");
         }
         return profile(id);
+    }
+
+    @Transactional
+    public void changePassword(UUID id, AuthDtos.ChangePasswordRequest request) {
+        String stored = jdbc.query("SELECT password_hash FROM users WHERE id=? AND account_status='ACTIVE'", rs -> rs.next() ? rs.getString(1) : null, id);
+        if (stored == null) throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "The account was not found.");
+        if (!passwords.matches(request.currentPassword(), stored)) throw new ApiException(HttpStatus.BAD_REQUEST, "CURRENT_PASSWORD_INVALID", "The current password is incorrect.");
+        jdbc.update("UPDATE users SET password_hash=?,token_version=token_version+1,updated_at=now() WHERE id=?", passwords.encode(request.newPassword()), id);
+        jdbc.update("UPDATE auth_sessions SET revoked_at=now(),revoke_reason='PASSWORD_CHANGED' WHERE user_id=? AND revoked_at IS NULL", id);
     }
 
     @Transactional
@@ -177,10 +186,11 @@ public class IdentityService {
         return new AuthResponse(accessTokens.issue(userId, user.roles(), sessionId, tokenVersion), accessTokens.expiresIn(), user);
     }
 
-    private UserProfile profileFrom(UUID id, String username, String email, String bio, UUID photoId) {
+    private UserProfile profileFrom(UUID id, String username, String displayName, String email, String bio, UUID photoId) {
         List<String> roles = jdbc.query("SELECT r.code FROM roles r JOIN user_roles ur ON ur.role_id=r.id WHERE ur.user_id=? ORDER BY r.code", (rs, n) -> rs.getString(1), id);
-        return new UserProfile(id, username, email, bio, photoId == null ? null : "/media/" + photoId, roles);
+        return new UserProfile(id, username, displayName, email, bio, photoId == null ? null : "/media/" + photoId, roles);
     }
+    private static String cleanDisplayName(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
     private static ApiException unauthorized() { return new ApiException(HttpStatus.UNAUTHORIZED, "REFRESH_TOKEN_INVALID", "Your session has expired. Please sign in again."); }
     private static String canonicalUsername(String username) {
