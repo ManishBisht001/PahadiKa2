@@ -77,21 +77,6 @@ public class CommunityController {
         return community.placeExperiences(placeSlug, sort, optionalActor(authentication), page, size);
     }
 
-    @GetMapping("/experiences/{id}/useful")
-    public UsefulEngagement useful(@PathVariable UUID id, Authentication authentication) {
-        return engagement.useful(id, optionalActor(authentication));
-    }
-
-    @PutMapping("/experiences/{id}/useful")
-    public UsefulEngagement useful(@PathVariable UUID id, JwtAuthenticationToken principal) {
-        return engagement.setUseful(id, actor(principal), true);
-    }
-
-    @org.springframework.web.bind.annotation.DeleteMapping("/experiences/{id}/useful")
-    public UsefulEngagement removeUseful(@PathVariable UUID id, JwtAuthenticationToken principal) {
-        return engagement.setUseful(id, actor(principal), false);
-    }
-
     @GetMapping("/stories")
     public PageResponse<CommunityStory> stories(@RequestParam(required = false) String language,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {

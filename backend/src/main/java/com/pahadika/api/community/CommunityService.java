@@ -43,7 +43,7 @@ public class CommunityService {
         validatePage(page, size);
         String slug = checkedSlug(locationSlug);
         if (slug == null) throw invalid("Choose an existing place.");
-        String order = checkedChoice(sort, Set.of("LATEST", "MOST_USEFUL"));
+        String order = checkedChoice(sort, Set.of("LATEST", "MOST_LIKED"));
         return repository.placeExperiences(slug, order == null ? "LATEST" : order, viewerId, page, size);
     }
 

@@ -98,9 +98,13 @@ class MediaServiceTest {
         MediaService service = new MediaService(jdbc, storage, 1024, 10_000, 1024, 50 * 1024 * 1024);
         Map<String, Object[]> formats = Map.of(
                 "voice.mp3", new Object[]{"audio/mpeg", new byte[]{'I', 'D', '3', 1}},
+                "voice-alias.mp3", new Object[]{"audio/x-mp3", new byte[]{'I', 'D', '3', 1}},
                 "voice.m4a", new Object[]{"audio/mp4; codecs=mp4a.40.2", new byte[]{0, 0, 0, 16, 'f', 't', 'y', 'p', 'M', '4', 'A', ' ' }},
+                "voice-alias.m4a", new Object[]{"audio/x-m4a", new byte[]{0, 0, 0, 16, 'f', 't', 'y', 'p', 'M', '4', 'A', ' ' }},
                 "voice.ogg", new Object[]{"application/ogg; charset=binary", new byte[]{'O', 'g', 'g', 'S', 1}},
+                "voice-alias.ogg", new Object[]{"audio/x-ogg", new byte[]{'O', 'g', 'g', 'S', 1}},
                 "voice.wav", new Object[]{"audio/x-wav; rate=44100", new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E'}},
+                "voice-alias.wav", new Object[]{"audio/vnd.wave", new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E'}},
                 "voice.webm", new Object[]{"audio/webm;codecs=opus", new byte[]{0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 1}});
 
         for (Map.Entry<String, Object[]> format : formats.entrySet()) {
@@ -108,8 +112,8 @@ class MediaServiceTest {
             assertNotNull(id, format.getKey());
         }
 
-        verify(storage, times(5)).store(anyString(), any(InputStream.class));
-        verify(jdbc, times(5)).update(contains("'LESSON_AUDIO','PRIVATE',NULL,NULL"), any(), any(), any(), any(), any(), any(), any());
+        verify(storage, times(9)).store(anyString(), any(InputStream.class));
+        verify(jdbc, times(9)).update(contains("'LESSON_AUDIO','PRIVATE',NULL,NULL"), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -149,6 +153,31 @@ class MediaServiceTest {
         assertNotNull(id);
         verify(storage).store(argThat(key -> key.matches("[a-f0-9-]{36}\\.webm")), any());
         verify(jdbc).update(contains("'COMMUNITY_AUDIO','PRIVATE',NULL,NULL"), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void acceptsAllCommunityStoryAudioFormatsAndBrowserMimeAliases() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class); MediaStorage storage = mock(MediaStorage.class);
+        MediaService service = new MediaService(jdbc, storage, 1024, 10_000, 1024, 50 * 1024 * 1024);
+        Map<String, Object[]> formats = Map.of(
+                "story.mp3", new Object[]{"audio/mpeg", new byte[]{'I', 'D', '3', 1}},
+                "story-alias.mp3", new Object[]{"audio/x-mp3", new byte[]{'I', 'D', '3', 1}},
+                "story.m4a", new Object[]{"audio/mp4; codecs=mp4a.40.2", new byte[]{0, 0, 0, 16, 'f', 't', 'y', 'p', 'M', '4', 'A', ' '}},
+                "story-alias.m4a", new Object[]{"audio/x-m4a", new byte[]{0, 0, 0, 16, 'f', 't', 'y', 'p', 'M', '4', 'A', ' '}},
+                "story.ogg", new Object[]{"audio/ogg", new byte[]{'O', 'g', 'g', 'S', 1}},
+                "story-alias.ogg", new Object[]{"application/ogg; charset=binary", new byte[]{'O', 'g', 'g', 'S', 1}},
+                "story.wav", new Object[]{"audio/wav", new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E'}},
+                "story-alias.wav", new Object[]{"audio/vnd.wave", new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E'}},
+                "story.webm", new Object[]{"audio/webm;codecs=opus", new byte[]{0x1a, 0x45, (byte) 0xdf, (byte) 0xa3, 1}});
+
+        for (Map.Entry<String, Object[]> format : formats.entrySet()) {
+            UUID id = service.uploadCommunityStoryAudio(UUID.randomUUID(), new MockMultipartFile(
+                    "file", format.getKey(), (String) format.getValue()[0], (byte[]) format.getValue()[1]));
+            assertNotNull(id, format.getKey());
+        }
+
+        verify(storage, times(9)).store(anyString(), any(InputStream.class));
+        verify(jdbc, times(9)).update(contains("'COMMUNITY_AUDIO','PRIVATE',NULL,NULL"), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -304,5 +333,24 @@ class MediaServiceTest {
         assertEquals("video/mp4", content.mimeType());
         assertFalse(content.publicAsset());
         verify(storage).open(row.get("storage_key").toString());
+    }
+
+    @Test
+    void cultureEditorCanPreviewPrivateImageAttachedToCultureTopic() throws Exception {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class); MediaStorage storage = mock(MediaStorage.class);
+        MediaService service = new MediaService(jdbc, storage, 1024, 10_000, 1024, 50 * 1024 * 1024);
+        UUID id = UUID.randomUUID();
+        Map<String, Object> row = new HashMap<>();
+        row.put("storage_key", "topic-cover.jpg"); row.put("content_type", "image/jpeg"); row.put("publication_state", "PRIVATE");
+        row.put("owner_id", UUID.randomUUID()); row.put("media_kind", "CONTENT_PHOTO");
+        when(jdbc.queryForList(contains("SELECT storage_key"), eq(id))).thenReturn(List.of(row));
+        when(jdbc.queryForObject(contains("FROM culture_topics WHERE cover_media_id=?"), eq(Boolean.class), eq(id))).thenReturn(true);
+        when(storage.open("topic-cover.jpg")).thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
+
+        MediaService.MediaContent content = service.read(id, UUID.randomUUID(), false, true);
+
+        assertEquals("image/jpeg", content.mimeType());
+        assertFalse(content.publicAsset());
+        verify(storage).open("topic-cover.jpg");
     }
 }

@@ -286,7 +286,7 @@ class CommunityServiceTest {
         OffsetDateTime now = OffsetDateTime.now();
         SubmissionSummary summary = new SubmissionSummary(id, user, "contributor", UUID.randomUUID(), "Community category",
                 "A contribution", "STORY", "TEXT", UUID.randomUUID(), "district", "District", null, null, null, null, null, status, published,
-                now, now, published ? now : null, null);
+                now, now, published ? now : null, null, "Description");
         return new SubmissionDetail(summary, "Description", null, null, true, true, null, null, null, null, null, null, List.of());
     }
 }

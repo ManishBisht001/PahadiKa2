@@ -1,24 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuth, apiUrl } from '../auth/AuthContext';
 import { getCommunityJson } from './api';
 import type { District, PlaceSummary } from '../locations/types';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import StatePanel from '../components/ui/StatePanel';
-import { contributionTypes, statusLabels, type CommunityCategory, type CommunityMediaType, type CommunityStory, type Engagement, type GalleryItem, type PageResponse, type SubmissionDetail, type SubmissionSummary, type SubmissionWrite } from './types';
+import WishlistToggle from '../components/WishlistToggle';
+import LikeButton from '../components/LikeButton';
+import { contributionTypes, statusLabels, type CommunityCategory, type CommunityMediaType, type CommunityStory, type GalleryItem, type PageResponse, type SubmissionDetail, type SubmissionSummary, type SubmissionWrite } from './types';
 import type { Language } from '../culture/types';
 
 const COMMUNITY_FILE_LIMIT = 5 * 1024 * 1024;
 const COMMUNITY_AUDIO_LIMIT = 25 * 1024 * 1024;
-const COMMUNITY_VIDEO_LIMIT = 50 * 1024 * 1024;
+const COMMUNITY_VIDEO_LIMIT = 200 * 1024 * 1024;
 const audioMimeByExtension: Record<string, string> = {
   mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg',
   wav: 'audio/wav', wave: 'audio/wav', webm: 'audio/webm',
 };
 const audioExtensionByMime: Record<string, string> = {
   'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'application/ogg': 'ogg',
-  'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/webm': 'webm',
+  'audio/x-mp3': 'mp3', 'audio/x-m4a': 'm4a', 'audio/x-ogg': 'ogg',
+  'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/vnd.wave': 'wav', 'audio/x-pn-wav': 'wav', 'audio/webm': 'webm',
 };
 
 function normalizedAudioFile(file: File): File | null {
@@ -56,6 +59,9 @@ function dateLabel(value: string | null) {
 function typeLabel(value: string) {
   return contributionTypes.find((item) => item.value === value)?.label ?? value;
 }
+
+function mediaIsVideo(value: string) { return value === 'VIDEO' || value.toLowerCase().startsWith('video/'); }
+function mediaIsAudio(value: string) { return value === 'AUDIO' || value.toLowerCase().startsWith('audio/'); }
 
 function PublicMedia({ item, className }: { item: GalleryItem; className?: string }) {
   if (!item.mediaId || !item.mediaUrl) return <div className="community-media-placeholder">Community note</div>;
@@ -125,7 +131,7 @@ export function CommunityGalleryPage() {
   function resetPage(update: () => void) { update(); setPage(0); }
 
   return <main id="main-content" className="page community-page">
-    <header className="community-hero"><p className="eyebrow">Pahadi Rang · Community gallery</p><h1>Places, moments, and voices.</h1><p>Browse approved photographs and videos by community category and media type. Place details remain attached to each contribution.</p><div className="community-hero__actions"><Link className="button button--primary" to="/community/submit?type=PHOTO">Contribute</Link><Link className="button button--secondary" to="/pahadi-rang/reels">Watch video reels</Link><Link className="button button--secondary" to="/pahadi-rang/watchlist">Saved videos</Link></div></header>
+    <header className="community-hero"><p className="eyebrow">Pahadi Rang · Community gallery</p><h1>Places, moments, and voices.</h1><p>Browse approved photographs and videos by community category and media type. Place details remain attached to each contribution.</p><div className="community-hero__actions"><Link className="button button--primary" to="/community/submit?type=PHOTO">Contribute</Link><Link className="button button--secondary" to="/videos">Video gallery</Link><Link className="button button--secondary" to="/wishlist">My watchlist</Link></div></header>
     <section className="community-filter-panel" aria-label="Filter community gallery">
       <label className="form-field"><span>Category</span><select value={category} onChange={(event) => resetPage(() => setCategory(event.target.value))}><option value="">All categories</option>{categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
       <label className="form-field"><span>Media type</span><select value={mediaType} onChange={(event) => resetPage(() => setMediaType(event.target.value))}><option value="">All media</option><option value="PHOTO">Photographs</option><option value="VIDEO">Videos</option></select></label>
@@ -133,7 +139,7 @@ export function CommunityGalleryPage() {
     {error && <StatePanel kind="error" title="Gallery unavailable" detail={error} />}
     {loading ? <StatePanel kind="loading" title="Loading gallery" detail="Checking approved community submissions." /> : result?.items.length ? <>
       <p className="community-results-count">{result.totalElements} approved {result.totalElements === 1 ? 'contribution' : 'contributions'}</p>
-      <div className="community-gallery-grid">{result.items.map((item) => <Card key={item.id} className="community-card"><Link to={`/pahadi-rang/${item.id}`} className="community-card__link"><PublicMedia item={item} /><div className="community-card__body"><span className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}{item.locationName ? ` · ${item.locationName}` : ''}</span><h2>{item.title}</h2><p>{item.description}</p><small>Shared by {item.contributorDisplayName} · {dateLabel(item.publishedAt)}</small></div></Link></Card>)}</div>
+      <div className="community-gallery-grid">{result.items.map((item) => <Card key={item.id} className="community-card"><Link to={`/pahadi-rang/${item.id}`} className="community-card__link"><PublicMedia item={item} /><div className="community-card__body"><span className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}{item.locationName ? ` · ${item.locationName}` : ''}</span><h2>{item.title}</h2><p>{item.description}</p><small>Shared by {item.contributorDisplayName} · {dateLabel(item.publishedAt)}</small></div></Link><CommunityLikeActions item={item} /></Card>)}</div>
       {result.totalPages > 1 && <nav className="community-pagination" aria-label="Gallery pages"><Button variant="secondary" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>Previous</Button><span>Page {page + 1} of {result.totalPages}</span><Button variant="secondary" disabled={page + 1 >= result.totalPages} onClick={() => setPage((current) => current + 1)}>Next</Button></nav>}
     </> : !error && <StatePanel kind="empty" title="No approved contributions in this view" detail="Try another filter or return after a community submission has been reviewed." />}
     <ManagedGalleryMedia request={request} categoryId={categories.find((item) => item.slug === category)?.id ?? ''} mediaType={mediaType} />
@@ -143,7 +149,7 @@ export function CommunityGalleryPage() {
 function ManagedGalleryMedia({ request, categoryId, mediaType }: {
   request: (path: string, init?: RequestInit) => Promise<Response>; categoryId: string; mediaType: string;
 }) {
-  const [items, setItems] = useState<{ id: string; mediaUrl: string; mediaType: string; categoryName: string; caption: string }[]>([]);
+  const [items, setItems] = useState<{ id: string; mediaUrl: string; mediaType: string; categoryName: string; caption: string; title: string; description: string }[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
     const query = new URLSearchParams(); if (categoryId) query.set('categoryId', categoryId); if (mediaType) query.set('mediaType', mediaType);
@@ -155,10 +161,33 @@ function ManagedGalleryMedia({ request, categoryId, mediaType }: {
   }, [categoryId, mediaType, request]);
   if (error) return <StatePanel kind="error" title="Published media unavailable" detail={error} />;
   if (!items.length) return null;
-  return <section className="community-managed-media"><p className="eyebrow">From PahadiKa</p><h2>Published photos and videos</h2><div className="community-gallery-grid">{items.map((item) => <Card key={item.id} className="community-card"><div className="community-card__link">{item.mediaType === 'VIDEO'
-      ? <video className="community-card__media" controls preload="metadata" src={apiUrl(item.mediaUrl)} aria-label={item.caption || item.categoryName} />
-      : <img className="community-card__media" src={apiUrl(item.mediaUrl)} alt={item.caption || item.categoryName} loading="lazy" />}
-      <div className="community-card__body"><span className="eyebrow">{item.categoryName}</span>{item.caption && <p>{item.caption}</p>}</div></div></Card>)}</div></section>;
+  return <section className="community-managed-media"><p className="eyebrow">From PahadiKa</p><h2>Published photos, videos, and audio</h2><div className="community-gallery-grid">{items.map((item) => <Card key={item.id} className="community-card"><Link className="community-card__link" to={`/pahadi-rang/managed/${item.id}`}>{mediaIsVideo(item.mediaType)
+      ? <div className="community-card__media-fallback" aria-label="Video thumbnail unavailable"><span aria-hidden="true">▶</span><small>Video · open details</small></div>
+      : mediaIsAudio(item.mediaType)
+        ? <div className="community-card__media-fallback community-card__media-fallback--audio" aria-label="Audio thumbnail"><span aria-hidden="true">♫</span><small>Audio · open details</small></div>
+        : <img className="community-card__media" src={apiUrl(item.mediaUrl)} alt={item.title || item.caption || item.categoryName} loading="lazy" />}
+      <div className="community-card__body"><span className="eyebrow">{item.categoryName}</span><h3>{item.title || item.caption || item.categoryName}</h3>{item.description && <p>{item.description}</p>}</div></Link><ContentEngagementActions contentType="GALLERY" id={item.id} /></Card>)}</div></section>;
+}
+
+export function ManagedGalleryDetailPage() {
+  const { itemId = '' } = useParams();
+  const { request } = useAuth();
+  const [item, setItem] = useState<{ id: string; title: string; description: string; mediaUrl: string; mediaType: string; categoryName: string; caption: string; thumbnailUrl: string | null } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    void request(`/community/managed-gallery/${encodeURIComponent(itemId)}`).then((response) => responseData<typeof item>(response))
+      .then((value) => { if (active) setItem(value); }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'This published media is unavailable.'); });
+    return () => { active = false; };
+  }, [itemId, request]);
+  if (error) return <main id="main-content" className="page community-page"><StatePanel kind="error" title="Media unavailable" detail={error} /><Link to="/pahadi-rang">Return to Pahadi Rang</Link></main>;
+  if (!item) return <main id="main-content" className="page community-page"><StatePanel kind="loading" title="Loading published media" /></main>;
+  return <main id="main-content" className="page community-page community-detail"><Link className="community-back-link" to="/pahadi-rang">← Pahadi Rang</Link><article><p className="eyebrow">{item.categoryName} · From PahadiKa</p>{mediaIsVideo(item.mediaType)
+    ? <video className="community-detail__media" controls playsInline preload="metadata" poster={item.thumbnailUrl ? apiUrl(item.thumbnailUrl) : undefined} src={apiUrl(item.mediaUrl)} aria-label={item.title || item.caption} />
+    : mediaIsAudio(item.mediaType)
+      ? <audio className="community-detail__audio" controls preload="metadata" src={apiUrl(item.mediaUrl)} aria-label={item.title || item.caption || item.categoryName} />
+      : <img className="community-detail__media" src={apiUrl(item.mediaUrl)} alt={item.title || item.caption || item.categoryName} />}
+    <h1>{item.title || item.caption || item.categoryName}</h1>{item.description && <p className="community-detail__description">{item.description}</p>}<ContentEngagementActions contentType="GALLERY" id={item.id} /></article></main>;
 }
 
 export function CommunityGalleryDetailPage() {
@@ -181,8 +210,8 @@ export function CommunityGalleryDetailPage() {
   }, [submissionId]);
   if (error) return <main id="main-content" className="page community-page"><StatePanel kind="error" title="Contribution unavailable" detail={error} /><Link to="/pahadi-rang">Return to the gallery</Link></main>;
   if (!item) return <main id="main-content" className="page community-page"><StatePanel kind="loading" title="Loading contribution" /></main>;
-  return <main id="main-content" className="page community-page community-detail"><Link className="community-back-link" to="/pahadi-rang">← Community gallery</Link><article><header><p className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}{item.locationName ? ` · ${item.locationName}` : ''}</p><h1>{item.title}</h1><p className="community-detail__meta">Shared by {item.contributorDisplayName} · {dateLabel(item.publishedAt)}</p></header>{item.mediaId ? <PublicMedia item={item} /> : null}{item.contributionType === 'EXPERIENCE' ? <UsefulExperienceButton item={item} /> : <EngagementActions item={item} />}<p className="community-detail__description">{item.description}</p>{item.sourceName && <p className="community-source">Source or attribution: {item.sourceName}{item.sourceUrl && <> · <a href={item.sourceUrl} target="_blank" rel="noreferrer">Open source</a></>}</p>}</article>
-    {related.length > 0 && <section className="community-related"><p className="eyebrow">More from this category</p><h2>Related videos</h2><div className="community-gallery-grid">{related.map((video) => <Card key={video.id} className="community-card"><Link to={`/pahadi-rang/${video.id}`} className="community-card__link"><PublicMedia item={video} /><div className="community-card__body"><h3>{video.title}</h3><p>{video.description}</p></div></Link></Card>)}</div></section>}
+  return <main id="main-content" className="page community-page community-detail"><Link className="community-back-link" to="/pahadi-rang">← Community gallery</Link><article><header><p className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}{item.locationName ? ` · ${item.locationName}` : ''}</p><h1>{item.title}</h1><p className="community-detail__meta">Shared by {item.contributorDisplayName} · {dateLabel(item.publishedAt)}</p></header>{item.mediaId ? <PublicMedia item={item} /> : null}<CommunityLikeActions item={item} /><p className="community-detail__description">{item.description}</p>{item.sourceName && <p className="community-source">Source or attribution: {item.sourceName}{item.sourceUrl && <> · <a href={item.sourceUrl} target="_blank" rel="noreferrer">Open source</a></>}</p>}</article>
+    {related.length > 0 && <section className="community-related"><p className="eyebrow">More from this category</p><h2>Related videos</h2><div className="community-gallery-grid">{related.map((video) => <Card key={video.id} className="community-card"><Link to={`/pahadi-rang/${video.id}`} className="community-card__link"><PublicMedia item={video} /><div className="community-card__body"><h3>{video.title}</h3><p>{video.description}</p></div></Link><CommunityLikeActions item={video} /></Card>)}</div></section>}
   </main>;
 }
 
@@ -206,7 +235,7 @@ export function CommunityExperienceDetailPage() {
     <Link className="community-back-link" to={`/explore/places/${placeSlug}`}>← Back to {item.locationName || 'the place'}</Link>
     <article><header><p className="eyebrow">Visitor experience{item.locationName ? ` · ${item.locationName}` : ''}</p><h1>{item.title}</h1><p className="community-detail__meta">Shared by {item.contributorDisplayName} · {dateLabel(item.publishedAt)}</p></header>
       <PublicMedia item={item} className="community-experience-detail__media" />
-      {item.contributionType === 'EXPERIENCE' && <UsefulExperienceButton item={item} />}
+      <CommunityLikeActions item={item} />
       <p className="community-detail__description community-experience-detail__text">{item.description}</p>
       {item.sourceName && <p className="community-source">Attribution: {item.sourceName}{item.sourceUrl && <> · <a href={item.sourceUrl} target="_blank" rel="noreferrer">Open source</a></>}</p>}
       {item.locationName && <p className="community-experience-detail__location">Place: <Link to={`/explore/places/${placeSlug}`}>{item.locationName}</Link>{item.districtName ? ` · ${item.districtName}` : ''}</p>}
@@ -214,53 +243,12 @@ export function CommunityExperienceDetailPage() {
   </main>;
 }
 
-function EngagementActions({ item }: { item: GalleryItem }) {
-  const { user, request } = useAuth();
-  const navigate = useNavigate();
-  const [value, setValue] = useState<Engagement>({ likeCount: item.likeCount, liked: false, saved: false });
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let active = true;
-    void request(`/community/gallery/${item.id}/engagement`).then((response) => responseData<Engagement>(response))
-      .then((next) => { if (active) setValue(next); }).catch(() => undefined);
-    return () => { active = false; };
-  }, [item.id, request, user?.id]);
-  async function toggle(kind: 'like' | 'watchlist') {
-    if (!user) { navigate('/login'); return; }
-    setError('');
-    const enabled = kind === 'like' ? value.liked : value.saved;
-    try {
-      const response = await request(`/community/gallery/${item.id}/${kind}`, { method: enabled ? 'DELETE' : 'PUT' });
-      setValue(await responseData<Engagement>(response));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Your video list could not be updated.'); }
-  }
-  if (item.mediaType !== 'VIDEO') return null;
-  return <div className="community-engagement"><button type="button" aria-pressed={value.liked} onClick={() => void toggle('like')}>{value.liked ? '♥ Liked' : '♡ Like'} · {value.likeCount}</button><button type="button" aria-pressed={value.saved} onClick={() => void toggle('watchlist')}>{value.saved ? 'Saved to watchlist' : 'Save video'}</button>{error && <small role="alert">{error}</small>}</div>;
+export function ContentEngagementActions({ contentType, id }: { contentType: 'GALLERY' | 'COMMUNITY'; id: string }) {
+  return <div className="community-engagement"><LikeButton contentType={contentType} id={id} /><WishlistToggle type={contentType} id={id} /></div>;
 }
 
-export function UsefulExperienceButton({ item }: { item: GalleryItem }) {
-  const { user, request } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [value, setValue] = useState({ usefulCount: item.usefulCount, useful: item.useful });
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let active = true;
-    setValue({ usefulCount: item.usefulCount, useful: item.useful });
-    void request(`/community/experiences/${item.id}/useful`).then((response) => responseData<{ usefulCount: number; useful: boolean }>(response))
-      .then((next) => { if (active) setValue(next); }).catch(() => undefined);
-    return () => { active = false; };
-  }, [item.id, item.useful, item.usefulCount, request, user?.id]);
-  if (item.contributionType !== 'EXPERIENCE') return null;
-  async function toggle() {
-    if (!user) { navigate(`/login?returnTo=${encodeURIComponent(location.pathname)}`); return; }
-    setError('');
-    try {
-      const response = await request(`/community/experiences/${item.id}/useful`, { method: value.useful ? 'DELETE' : 'PUT' });
-      setValue(await responseData<{ usefulCount: number; useful: boolean }>(response));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Your vote could not be saved.'); }
-  }
-  return <div className="community-useful"><button type="button" aria-pressed={value.useful} onClick={() => void toggle()}>{value.useful ? '✓ Useful' : '♡ Useful'} · {value.usefulCount}</button>{error && <small role="alert">{error}</small>}</div>;
+export function CommunityLikeActions({ item }: { item: Pick<GalleryItem, 'id'> }) {
+  return <ContentEngagementActions contentType="COMMUNITY" id={item.id} />;
 }
 
 export function CommunityReelsPage() {
@@ -277,7 +265,7 @@ export function CommunityReelsPage() {
   }, []);
   return <main id="main-content" className="page community-page community-reels"><header className="community-hero"><p className="eyebrow">Pahadi Rang · Reels</p><h1>Short views of the hills.</h1><p>Scroll vertically through approved community videos. Like or save a video with your PahadiKa account.</p><Link className="button button--secondary" to="/pahadi-rang">Browse all contributions</Link></header>
     {error && <StatePanel kind="error" title="Reels unavailable" detail={error} />}{loading && <StatePanel kind="loading" title="Loading reels" detail="Finding published community videos." />}
-    {!loading && !error && (videos.length ? <div className="community-reel-feed">{videos.map((item, index) => <article className="community-reel" id={`reel-${item.id}`} key={item.id}><video controls playsInline preload="metadata" src={apiUrl(item.mediaUrl ?? '')} aria-label={item.title} /><div className="community-reel__shade" /><div className="community-reel__copy"><span className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}{item.locationName ? ` · ${item.locationName}` : ''}</span><h2>{item.title}</h2><p>{item.description}</p><small>Shared by {item.contributorDisplayName}</small><Link to={`/pahadi-rang/${item.id}`}>Open contribution details →</Link><EngagementActions item={item} /></div><nav className="community-reel__nav" aria-label={`Navigate videos from ${item.title}`}>{index > 0 && <a href={`#reel-${videos[index - 1].id}`} aria-label="Previous video">↑</a>}{index + 1 < videos.length && <a href={`#reel-${videos[index + 1].id}`} aria-label="Next video">↓</a>}</nav></article>)}</div> : !error && <StatePanel kind="empty" title="No videos published yet" detail="Approved community videos will appear here." />)}
+    {!loading && !error && (videos.length ? <div className="community-reel-feed">{videos.map((item, index) => <article className="community-reel" id={`reel-${item.id}`} key={item.id}><video controls playsInline preload="metadata" src={apiUrl(item.mediaUrl ?? '')} aria-label={item.title} /><div className="community-reel__shade" /><div className="community-reel__copy"><span className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}{item.locationName ? ` · ${item.locationName}` : ''}</span><h2>{item.title}</h2><p>{item.description}</p><small>Shared by {item.contributorDisplayName}</small><Link to={`/pahadi-rang/${item.id}`}>Open contribution details →</Link><CommunityLikeActions item={item} /></div><nav className="community-reel__nav" aria-label={`Navigate videos from ${item.title}`}>{index > 0 && <a href={`#reel-${videos[index - 1].id}`} aria-label="Previous video">↑</a>}{index + 1 < videos.length && <a href={`#reel-${videos[index + 1].id}`} aria-label="Next video">↓</a>}</nav></article>)}</div> : !error && <StatePanel kind="empty" title="No videos published yet" detail="Approved community videos will appear here." />)}
   </main>;
 }
 
@@ -295,7 +283,7 @@ export function CommunityWatchlistPage() {
   }, [request]);
   return <main id="main-content" className="page community-page"><p className="eyebrow">Pahadi Rang · Your videos</p><h1>Saved videos.</h1><p className="community-page__intro">Your watchlist is saved to your account and stays available when you return.</p>
     {error && <StatePanel kind="error" title="Watchlist unavailable" detail={error} />}{loading && <StatePanel kind="loading" title="Loading watchlist" />}
-    {!loading && !error && (result?.items.length ? <div className="community-gallery-grid">{result.items.map((item) => <Card key={item.id} className="community-card"><Link to={`/pahadi-rang/${item.id}`} className="community-card__link"><PublicMedia item={item} /><div className="community-card__body"><span className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}</span><h2>{item.title}</h2><p>{item.description}</p></div></Link><EngagementActions item={item} /></Card>)}</div> : <StatePanel kind="empty" title="No saved videos yet" detail="Save a video from the gallery to add it here." />)}
+    {!loading && !error && (result?.items.length ? <div className="community-gallery-grid">{result.items.map((item) => <Card key={item.id} className="community-card"><Link to={`/pahadi-rang/${item.id}`} className="community-card__link"><PublicMedia item={item} /><div className="community-card__body"><span className="eyebrow">{item.categoryName || typeLabel(item.contributionType)}</span><h2>{item.title}</h2><p>{item.description}</p></div></Link><CommunityLikeActions item={item} /></Card>)}</div> : <StatePanel kind="empty" title="No saved videos yet" detail="Save a video from the gallery to add it here." />)}
   </main>;
 }
 
@@ -324,7 +312,7 @@ export function CommunityStoriesPage() {
   return <main id="main-content" className="page community-page"><p className="eyebrow">Boli Sikho · Regional stories</p><h1>Stories in our languages.</h1><p className="community-page__intro">Read community stories in Kumauni, Garhwali, and other regional languages, with optional Hindi or English translations and audio.</p><div className="community-hero__actions"><Link className="button button--primary" to="/community/submit?type=STORY">Contribute a story</Link><Link className="button button--secondary" to="/boli-sikho">Back to language lessons</Link></div>
     <label className="form-field"><span>Language</span><select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="">All regional languages</option>{languages.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
     {error && <StatePanel kind="error" title="Stories unavailable" detail={error} />}{loading && <StatePanel kind="loading" title="Loading stories" />}
-    {!loading && !error && (stories?.items.length ? <div className="community-story-grid">{stories.items.map((story) => <Card key={story.id} className="community-story-card"><Link to={`/boli-sikho/stories/${story.id}`}><span className="eyebrow">{story.languageName} · Shared by {story.contributorDisplayName}</span><h2>{story.title}</h2><p>{story.storyText}</p></Link>{story.hindiTranslation && <p lang="hi"><strong>Hindi:</strong> {story.hindiTranslation}</p>}{story.englishTranslation && <p><strong>English:</strong> {story.englishTranslation}</p>}{story.audioUrl && <audio controls preload="none" src={apiUrl(story.audioUrl)} aria-label={`Audio for ${story.title}`} />}</Card>)}</div> : <StatePanel kind="empty" title="No stories published yet" detail="Stories appear after a moderator approves the submission." />)}
+    {!loading && !error && (stories?.items.length ? <div className="community-story-grid">{stories.items.map((story) => <Card key={story.id} className="community-story-card"><Link to={`/boli-sikho/stories/${story.id}`}><span className="eyebrow">{story.languageName} · Shared by {story.contributorDisplayName}</span><h2>{story.title}</h2><p>{story.storyText}</p></Link>{story.hindiTranslation && <p lang="hi"><strong>Hindi:</strong> {story.hindiTranslation}</p>}{story.englishTranslation && <p><strong>English:</strong> {story.englishTranslation}</p>}{story.audioUrl && <audio controls preload="none" src={apiUrl(story.audioUrl)} aria-label={`Audio for ${story.title}`} />}<ContentEngagementActions contentType="COMMUNITY" id={story.id} /></Card>)}</div> : <StatePanel kind="empty" title="No stories published yet" detail="Stories appear after a moderator approves the submission." />)}
   </main>;
 }
 
@@ -340,7 +328,7 @@ export function CommunityStoryDetailPage() {
   }, [submissionId]);
   if (error) return <main id="main-content" className="page community-page"><StatePanel kind="error" title="Story unavailable" detail={error} /><Link to="/boli-sikho/stories">Return to regional stories</Link></main>;
   if (!story) return <main id="main-content" className="page community-page"><StatePanel kind="loading" title="Loading story" /></main>;
-  return <article id="main-content" className="page community-page community-story-detail"><Link className="community-back-link" to="/boli-sikho/stories">← Regional stories</Link><p className="eyebrow">{story.languageName} · Shared by {story.contributorDisplayName}</p><h1>{story.title}</h1><p lang={story.languageSlug} className="community-story-detail__text">{story.storyText}</p>{story.audioUrl && <audio controls preload="metadata" src={apiUrl(story.audioUrl)} aria-label={`Audio for ${story.title}`} />}{story.hindiTranslation && <section><h2>Hindi meaning</h2><p lang="hi">{story.hindiTranslation}</p></section>}{story.englishTranslation && <section><h2>English translation</h2><p>{story.englishTranslation}</p></section>}</article>;
+  return <article id="main-content" className="page community-page community-story-detail"><Link className="community-back-link" to="/boli-sikho/stories">← Regional stories</Link><p className="eyebrow">{story.languageName} · Shared by {story.contributorDisplayName}</p><h1>{story.title}</h1><ContentEngagementActions contentType="COMMUNITY" id={story.id} /><p lang={story.languageSlug} className="community-story-detail__text">{story.storyText}</p>{story.audioUrl && <audio controls preload="metadata" src={apiUrl(story.audioUrl)} aria-label={`Audio for ${story.title}`} />}{story.hindiTranslation && <section><h2>Hindi meaning</h2><p lang="hi">{story.hindiTranslation}</p></section>}{story.englishTranslation && <section><h2>English translation</h2><p>{story.englishTranslation}</p></section>}</article>;
 }
 
 export function SubmissionEditor({ existing, initialType = 'STORY', presetDistrictId = '', presetLocationId = '', contextualPlace = false, placeName, onSubmitted }: {
@@ -444,7 +432,7 @@ export function SubmissionEditor({ existing, initialType = 'STORY', presetDistri
     {!contextualPlace && <><label className="form-field"><span>District (optional)</span><select required={contributionType === 'EXPERIENCE'} value={districtId} onChange={(event) => { setDistrictId(event.target.value); setLocationId(''); }}><option value="">{contributionType === 'EXPERIENCE' ? 'Choose a district' : 'No district selected'}</option>{districts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label className="form-field"><span>Existing place {contributionType === 'EXPERIENCE' ? '(required for experiences)' : '(optional)'}</span><select required={contributionType === 'EXPERIENCE'} value={locationId} onChange={(event) => setLocationId(event.target.value)} disabled={!districtId}><option value="">Choose a place</option>{places.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></>}
     {contributionType === 'STORY' && <><label className="form-field"><span>Story language</span><select required value={storyLanguageId} onChange={(event) => setStoryLanguageId(event.target.value)}><option value="">Choose a language</option>{languages.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="form-field"><span>Hindi translation (optional)</span><textarea rows={3} maxLength={50000} value={hindiTranslation} onChange={(event) => setHindiTranslation(event.target.value)} /></label><label className="form-field"><span>English translation (optional)</span><textarea rows={3} maxLength={50000} value={englishTranslation} onChange={(event) => setEnglishTranslation(event.target.value)} /></label></>}
-    <label className="form-field"><span>{contributionType === 'STORY' ? 'Audio recording (optional)' : contributionType === 'PHOTO' ? 'Photograph' : contributionType === 'VIDEO' ? 'Video' : 'Photo or video (optional)'}</span><input type="file" accept={contributionType === 'STORY' ? 'audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,.mp3,.m4a,.ogg,.wav,.webm' : contributionType === 'PHOTO' ? 'image/jpeg,image/png,.jpg,.jpeg,.png' : contributionType === 'VIDEO' ? 'video/mp4,video/webm,.mp4,.webm' : 'image/jpeg,image/png,video/mp4,video/webm,.jpg,.jpeg,.png,.mp4,.webm'} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploaded(null); setProgress(0); }} /><small>{contributionType === 'STORY' ? 'MP3, M4A, OGG, WAV, or WebM · 25 MB maximum. Upload an oral reading or narration.' : 'JPEG or PNG up to 5 MB · MP4 or WebM video up to 50 MB. Content and dimensions are checked by the server.'}</small></label>
+    <label className="form-field"><span>{contributionType === 'STORY' ? 'Audio recording (optional)' : contributionType === 'PHOTO' ? 'Photograph' : contributionType === 'VIDEO' ? 'Video' : 'Photo or video (optional)'}</span><input type="file" accept={contributionType === 'STORY' ? 'audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,.mp3,.m4a,.ogg,.wav,.webm' : contributionType === 'PHOTO' ? 'image/jpeg,image/png,.jpg,.jpeg,.png' : contributionType === 'VIDEO' ? 'video/mp4,video/webm,.mp4,.webm' : 'image/jpeg,image/png,video/mp4,video/webm,.jpg,.jpeg,.png,.mp4,.webm'} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploaded(null); setProgress(0); }} /><small>{contributionType === 'STORY' ? 'MP3, M4A, OGG, WAV, or WebM · 25 MB maximum. Upload an oral reading or narration.' : 'JPEG or PNG up to 5 MB · MP4 or WebM video up to 200 MB. Content and dimensions are checked by the server.'}</small></label>
     {initial?.mediaId && !file && <p className="community-muted">The current media attachment will be kept.</p>}
     {busy && file && <div className="community-progress" role="status"><progress max="100" value={progress} /><span>Uploading {progress}%</span></div>}
     <label className="form-field"><span>Source or attribution name (optional)</span><input maxLength={180} value={sourceName} onChange={(event) => setSourceName(event.target.value)} /></label>
@@ -494,7 +482,7 @@ export function MyCommunitySubmissionsPage() {
         <div className="community-submission-tile__preview">{item.mediaId && item.mediaType !== 'TEXT'
           ? <AuthenticatedCommunityMedia mediaId={item.mediaId} mediaType={item.mediaType} title={item.title} className="community-submission-tile__media" />
           : <span className="community-media-placeholder">Written contribution</span>}</div>
-        <div className="community-submission-tile__body"><span className={`community-status community-status--${item.status.toLowerCase().replaceAll('_', '-')}`}>{statusLabels[item.status]}</span><h2>{item.title}</h2><p>{typeLabel(item.contributionType)}</p><small>{item.locationName || item.districtName || 'Location not set'} · {dateLabel(item.createdAt)}</small>{item.moderationFeedback && <blockquote>{item.moderationFeedback}</blockquote>}</div>
+        <div className="community-submission-tile__body"><span className={`community-status community-status--${item.status.toLowerCase().replaceAll('_', '-')}`}>{statusLabels[item.status]}</span><h2>{item.title}</h2><p className="community-submission-tile__meta">{typeLabel(item.contributionType)} · {item.locationName || item.districtName || 'Location not set'} · {dateLabel(item.createdAt)}</p>{item.description && <p className="community-submission-tile__description">{item.description}</p>}{item.moderationFeedback && <blockquote>{item.moderationFeedback}</blockquote>}</div>
       </Link>
     </Card>)}</div> : !error && <StatePanel kind="empty" title="Nothing in this view yet" detail={emptyCopy} />}
     {result && result.totalPages > 1 && <nav className="community-pagination" aria-label="Submission pages"><Button variant="secondary" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</Button><span>Page {page + 1} of {result.totalPages}</span><Button variant="secondary" disabled={page + 1 >= result.totalPages} onClick={() => setPage((value) => value + 1)}>Next</Button></nav>}

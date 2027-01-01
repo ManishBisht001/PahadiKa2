@@ -26,22 +26,73 @@ public class Phase6Service {
         return jdbc.query("""
             SELECT w.content_type,w.content_id,w.created_at saved_at,p.name title,p.summary,
               (SELECT '/api/v1/media/'||pm.media_asset_id FROM place_media pm WHERE pm.place_id=p.id AND pm.active ORDER BY pm.display_order LIMIT 1) image_url,
-              '/explore/places/'||p.slug href
+              NULL media_type,'/explore/places/'||p.slug href
             FROM user_wishlist_items w JOIN tourist_places p ON w.content_type='PLACE' AND p.id=w.content_id
               JOIN districts d ON d.id=p.district_id AND d.active AND d.publication_state='PUBLISHED'
             WHERE w.user_id=? AND p.active AND p.publication_state='PUBLISHED'
             UNION ALL
             SELECT w.content_type,w.content_id,w.created_at,s.title,s.introduction,
-              CASE WHEN s.cover_media_id IS NULL THEN NULL ELSE '/api/v1/media/'||s.cover_media_id END,'/stories/'||s.slug
+              CASE WHEN s.cover_media_id IS NULL THEN NULL ELSE '/api/v1/media/'||s.cover_media_id END,NULL,'/stories/'||s.slug
             FROM user_wishlist_items w JOIN stories s ON w.content_type='STORY' AND s.id=w.content_id
             WHERE w.user_id=? AND s.active AND s.publication_state='PUBLISHED'
             UNION ALL
             SELECT w.content_type,w.content_id,w.created_at,f.name,f.description,
-              CASE WHEN f.cover_media_id IS NULL THEN NULL ELSE '/api/v1/media/'||f.cover_media_id END,'/lok-utsav/'||f.slug
+              CASE WHEN f.cover_media_id IS NULL THEN NULL ELSE '/api/v1/media/'||f.cover_media_id END,NULL,'/lok-utsav/'||f.slug
             FROM user_wishlist_items w JOIN festivals f ON w.content_type='FESTIVAL' AND f.id=w.content_id
             WHERE w.user_id=? AND f.active AND f.publication_state='PUBLISHED'
+            UNION ALL
+            SELECT w.content_type,w.content_id,w.created_at,COALESCE(NULLIF(g.title,''),NULLIF(g.caption,''),'PahadiKa media'),g.description,
+              '/api/v1/media/'||g.media_asset_id,m.content_type,
+              CASE WHEN m.content_type LIKE 'video/%' THEN '/videos/'||g.id ELSE '/pahadi-rang/managed/'||g.id END
+            FROM user_wishlist_items w JOIN admin_gallery_media g ON w.content_type='GALLERY' AND g.id=w.content_id
+              JOIN community_categories cc ON cc.id=g.category_id AND cc.active
+              JOIN media_assets m ON m.id=g.media_asset_id AND m.publication_state='PUBLIC'
+            WHERE w.user_id=? AND g.active AND g.publication_state='PUBLISHED'
+            UNION ALL
+            SELECT w.content_type,w.content_id,w.created_at,s.title,s.description,
+              CASE WHEN media.id IS NULL THEN NULL ELSE '/api/v1/media/'||media.id END,media.content_type,
+              CASE WHEN s.contribution_type='STORY' THEN '/boli-sikho/stories/'||s.id ELSE '/pahadi-rang/'||s.id END
+            FROM user_wishlist_items w JOIN community_submissions s ON w.content_type='COMMUNITY' AND s.id=w.content_id
+              LEFT JOIN media_assets media ON media.id=COALESCE(s.cover_media_asset_id,s.media_asset_id) AND media.publication_state='PUBLIC'
+            WHERE w.user_id=? AND s.status='APPROVED' AND s.is_published
             ORDER BY saved_at DESC
-            """, (rs, row) -> new WishlistItem(rs.getString("content_type"), rs.getObject("content_id", UUID.class), rs.getString("title"), rs.getString("summary"), rs.getString("image_url"), rs.getString("href"), rs.getObject("saved_at", OffsetDateTime.class)), userId, userId, userId);
+            """, (rs, row) -> new WishlistItem(rs.getString("content_type"), rs.getObject("content_id", UUID.class), rs.getString("title"), rs.getString("summary"), rs.getString("image_url"), rs.getString("media_type"), rs.getString("href"), rs.getObject("saved_at", OffsetDateTime.class)), userId, userId, userId, userId, userId);
+    }
+
+    public LikeStatus likeStatus(String contentType, UUID contentId, UUID userId) {
+        String type = likeableType(contentType);
+        requirePublishedContent(type, contentId);
+        long count = jdbc.queryForObject("SELECT count(*) FROM content_likes WHERE content_type=? AND content_id=?", Long.class, type, contentId);
+        boolean liked = userId != null && Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM content_likes WHERE user_id=? AND content_type=? AND content_id=?)",
+                Boolean.class, userId, type, contentId));
+        return new LikeStatus(count, liked);
+    }
+
+    @Transactional
+    public LikeStatus setLike(UUID userId, String contentType, UUID contentId, boolean liked) {
+        String type = likeableType(contentType);
+        requirePublishedContent(type, contentId);
+        if (liked) {
+            jdbc.update("INSERT INTO content_likes(user_id,content_type,content_id) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+                    userId, type, contentId);
+        } else {
+            jdbc.update("DELETE FROM content_likes WHERE user_id=? AND content_type=? AND content_id=?",
+                    userId, type, contentId);
+        }
+        return likeStatus(type, contentId, userId);
+    }
+
+    private void requirePublishedContent(String type, UUID id) {
+        if (!targetExists(type, id)) throw new ApiException(HttpStatus.NOT_FOUND, "CONTENT_NOT_FOUND", "That published item was not found.");
+    }
+
+    private static String likeableType(String value) {
+        String type = value == null ? "" : value.toUpperCase(Locale.ROOT);
+        if (!List.of("PLACE", "STORY", "FESTIVAL", "NEWS", "LESSON", "CULTURE", "GALLERY", "COMMUNITY").contains(type)) {
+            throw invalid("Choose a supported published item to like.");
+        }
+        return type;
     }
 
     @Transactional
@@ -51,6 +102,8 @@ public class Phase6Service {
             case "PLACE" -> "SELECT EXISTS(SELECT 1 FROM tourist_places p JOIN districts d ON d.id=p.district_id WHERE p.id=? AND p.active AND p.publication_state='PUBLISHED' AND d.active AND d.publication_state='PUBLISHED')";
             case "STORY" -> "SELECT EXISTS(SELECT 1 FROM stories WHERE id=? AND active AND publication_state='PUBLISHED')";
             case "FESTIVAL" -> "SELECT EXISTS(SELECT 1 FROM festivals WHERE id=? AND active AND publication_state='PUBLISHED')";
+            case "GALLERY" -> "SELECT EXISTS(SELECT 1 FROM admin_gallery_media g JOIN community_categories c ON c.id=g.category_id JOIN media_assets m ON m.id=g.media_asset_id WHERE g.id=? AND g.active AND g.publication_state='PUBLISHED' AND c.active AND m.publication_state='PUBLIC')";
+            case "COMMUNITY" -> "SELECT EXISTS(SELECT 1 FROM community_submissions WHERE id=? AND status='APPROVED' AND is_published)";
             default -> throw invalid("Choose a supported published item to save.");
         };
         if (!Boolean.TRUE.equals(jdbc.queryForObject(existsQuery, Boolean.class, id))) throw new ApiException(HttpStatus.NOT_FOUND, "CONTENT_NOT_FOUND", "That published item was not found.");
@@ -159,20 +212,22 @@ public class Phase6Service {
         } else if (targetType != null || value.targetId() != null) throw invalid("Only reports can reference content.");
         String name = value.name() == null ? "" : value.name().trim();
         String email = value.email() == null ? "" : value.email().trim().toLowerCase(Locale.ROOT);
-        return jdbc.queryForObject("INSERT INTO feedback_submissions(user_id,submission_type,sender_name,sender_email,target_type,target_id,message) VALUES (?,?,?,?,?,?,?) RETURNING id",
-                UUID.class, userId, type, name, email, targetType, value.targetId(), value.message().trim());
+        String subject = value.subject().trim();
+        String category = value.category().toUpperCase(Locale.ROOT);
+        return jdbc.queryForObject("INSERT INTO feedback_submissions(user_id,submission_type,subject,category,sender_name,sender_email,target_type,target_id,message) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
+                UUID.class, userId, type, subject, category, name, email, targetType, value.targetId(), value.message().trim());
     }
 
     private boolean targetExists(String type, UUID id) {
         String query = switch (type) {
-            case "PLACE" -> "SELECT EXISTS(SELECT 1 FROM tourist_places WHERE id=? AND active AND publication_state='PUBLISHED')";
+            case "PLACE" -> "SELECT EXISTS(SELECT 1 FROM tourist_places p JOIN districts d ON d.id=p.district_id WHERE p.id=? AND p.active AND p.publication_state='PUBLISHED' AND d.active AND d.publication_state='PUBLISHED')";
             case "STORY" -> "SELECT EXISTS(SELECT 1 FROM stories WHERE id=? AND active AND publication_state='PUBLISHED')";
             case "FESTIVAL" -> "SELECT EXISTS(SELECT 1 FROM festivals WHERE id=? AND active AND publication_state='PUBLISHED')";
             case "NEWS" -> "SELECT EXISTS(SELECT 1 FROM news_items WHERE id=? AND active AND publication_state='PUBLISHED')";
-            case "LESSON" -> "SELECT EXISTS(SELECT 1 FROM language_lessons WHERE id=? AND active AND publication_state='PUBLISHED')";
-            case "CULTURE" -> "SELECT EXISTS(SELECT 1 FROM culture_topics WHERE id=? AND active AND publication_state='PUBLISHED')";
-            case "GALLERY" -> "SELECT EXISTS(SELECT 1 FROM admin_gallery_media WHERE id=? AND active AND publication_state='PUBLISHED')";
-            case "COMMUNITY" -> "SELECT EXISTS(SELECT 1 FROM community_submissions WHERE id=? AND status='APPROVED' AND is_published)";
+            case "LESSON" -> "SELECT EXISTS(SELECT 1 FROM language_lessons l JOIN languages lang ON lang.id=l.language_id JOIN language_categories lc ON lc.id=l.category_id WHERE l.id=? AND l.active AND l.publication_state='PUBLISHED' AND lang.active AND lang.publication_state='PUBLISHED' AND lc.active AND lc.publication_state='PUBLISHED')";
+            case "CULTURE" -> "SELECT EXISTS(SELECT 1 FROM culture_topics t JOIN culture_categories cc ON cc.id=t.category_id WHERE t.id=? AND t.active AND t.publication_state='PUBLISHED' AND cc.active)";
+            case "GALLERY" -> "SELECT EXISTS(SELECT 1 FROM admin_gallery_media g JOIN community_categories c ON c.id=g.category_id AND c.active JOIN media_assets m ON m.id=g.media_asset_id AND m.publication_state='PUBLIC' WHERE g.id=? AND g.active AND g.publication_state='PUBLISHED')";
+            case "COMMUNITY" -> "SELECT EXISTS(SELECT 1 FROM community_submissions s WHERE s.id=? AND s.status='APPROVED' AND s.is_published AND (s.category_id IS NULL OR EXISTS(SELECT 1 FROM community_categories c WHERE c.id=s.category_id AND c.active)) AND (s.district_id IS NULL OR EXISTS(SELECT 1 FROM districts d WHERE d.id=s.district_id AND d.active AND d.publication_state='PUBLISHED')) AND (s.media_asset_id IS NULL OR EXISTS(SELECT 1 FROM media_assets m WHERE m.id=s.media_asset_id AND m.publication_state='PUBLIC')) AND (s.cover_media_asset_id IS NULL OR EXISTS(SELECT 1 FROM media_assets m WHERE m.id=s.cover_media_asset_id AND m.publication_state='PUBLIC')))";
             default -> falseQuery();
         };
         return Boolean.TRUE.equals(jdbc.queryForObject(query, Boolean.class, id));
@@ -193,8 +248,8 @@ public class Phase6Service {
 
     public List<FeedbackItem> feedbackQueue(String status) {
         String filter = status == null || status.isBlank() ? null : status.toUpperCase(Locale.ROOT);
-        return jdbc.query("SELECT id,user_id,submission_type,sender_name,sender_email,target_type,target_id,message,status,created_at,reviewed_at FROM feedback_submissions WHERE (?::text IS NULL OR status=?) ORDER BY CASE status WHEN 'NEW' THEN 0 WHEN 'REVIEWED' THEN 1 ELSE 2 END,created_at DESC LIMIT 300",
-                (rs, row) -> new FeedbackItem(rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class), rs.getString("submission_type"), rs.getString("sender_name"), rs.getString("sender_email"), rs.getString("target_type"), rs.getObject("target_id", UUID.class), rs.getString("message"), rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class), rs.getObject("reviewed_at", OffsetDateTime.class)), filter, filter);
+        return jdbc.query("SELECT id,user_id,submission_type,subject,category,sender_name,sender_email,target_type,target_id,message,status,created_at,reviewed_at FROM feedback_submissions WHERE (?::text IS NULL OR status=?) ORDER BY CASE status WHEN 'NEW' THEN 0 WHEN 'REVIEWED' THEN 1 ELSE 2 END,created_at DESC LIMIT 300",
+                (rs, row) -> new FeedbackItem(rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class), rs.getString("submission_type"), rs.getString("subject"), rs.getString("category"), rs.getString("sender_name"), rs.getString("sender_email"), rs.getString("target_type"), rs.getObject("target_id", UUID.class), rs.getString("message"), rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class), rs.getObject("reviewed_at", OffsetDateTime.class)), filter, filter);
     }
 
     public void updateFeedback(UUID id, String status, UUID reviewer) {

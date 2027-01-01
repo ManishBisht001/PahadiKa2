@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const send = (token: string | null) => new Promise<Response>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`);
-      xhr.timeout = 120000;
+      xhr.timeout = 600000;
       xhr.withCredentials = true;
       if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
       xhr.upload.onprogress = (event) => {

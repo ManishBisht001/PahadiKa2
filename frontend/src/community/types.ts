@@ -20,8 +20,7 @@ export interface GalleryItem {
   categorySlug: string | null;
   categoryName: string | null;
   likeCount: number;
-  usefulCount: number;
-  useful: boolean;
+  liked: boolean;
   districtId: string | null;
   districtSlug: string | null;
   districtName: string | null;
@@ -55,6 +54,7 @@ export interface SubmissionSummary {
   mediaUrl: string | null;
   status: SubmissionStatus;
   published: boolean;
+  description: string;
   createdAt: string;
   updatedAt: string;
   publishedAt: string | null;

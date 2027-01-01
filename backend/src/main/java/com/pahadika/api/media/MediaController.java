@@ -72,7 +72,9 @@ public class MediaController {
         UUID viewer = authentication instanceof JwtAuthenticationToken token ? UUID.fromString(token.getToken().getSubject()) : null;
         boolean canReview = authentication instanceof JwtAuthenticationToken
                 && (permissions.has("content.moderate") || permissions.has("content.manage"));
-        MediaService.MediaContent content = media.read(id, viewer, canReview);
+        boolean canPreviewCultureTopics = authentication instanceof JwtAuthenticationToken
+                && permissions.has("culture.manage");
+        MediaService.MediaContent content = media.read(id, viewer, canReview, canPreviewCultureTopics);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(content.mimeType()))
                 .header("X-Content-Type-Options", "nosniff")
                 .cacheControl(content.publicAsset() ? CacheControl.noCache() : CacheControl.noStore())

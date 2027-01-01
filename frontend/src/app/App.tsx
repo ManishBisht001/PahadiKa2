@@ -27,7 +27,7 @@ import AdminQuizPage from '../pages/AdminQuizPage';
 import { PublicFestivalDetailPage, PublicFestivalPage, PublicNewsDetailPage, PublicNewsPage, PublicQuizPage } from '../pages/PublicContentPages';
 import { CultureLandingPage, CultureTopicDetailPage, CultureTopicListPage, StoriesPage, StoryDetailPage, ThenNowPage } from '../culture/CulturePages';
 import { LanguageDetailPage, LanguageLandingPage, LessonDetailPage } from '../culture/LanguagePages';
-import { CommunityExperienceDetailPage, CommunityGalleryDetailPage, CommunityGalleryPage, CommunityReelsPage, CommunityStoriesPage, CommunityStoryDetailPage, CommunitySubmitPage, CommunityWatchlistPage, MyCommunitySubmissionDetailPage, MyCommunitySubmissionsPage } from '../community/CommunityPages';
+import { CommunityExperienceDetailPage, CommunityGalleryDetailPage, CommunityGalleryPage, CommunityReelsPage, CommunityStoriesPage, CommunityStoryDetailPage, CommunitySubmitPage, ManagedGalleryDetailPage, MyCommunitySubmissionDetailPage, MyCommunitySubmissionsPage } from '../community/CommunityPages';
 import AdminCommunityModerationPage from '../pages/AdminCommunityModerationPage';
 import AdminCommunityCategoriesPage from '../pages/AdminCommunityCategoriesPage';
 
@@ -62,7 +62,8 @@ export default function App() {
             <Route path="/stories/:storySlug" element={<StoryDetailPage />} />
             <Route path="/pahadi-rang" element={<CommunityGalleryPage />} />
             <Route path="/pahadi-rang/reels" element={<CommunityReelsPage />} />
-            <Route path="/pahadi-rang/watchlist" element={<RequireAuth><CommunityWatchlistPage /></RequireAuth>} />
+            <Route path="/pahadi-rang/watchlist" element={<RequireAuth><WishlistPage /></RequireAuth>} />
+            <Route path="/pahadi-rang/managed/:itemId" element={<ManagedGalleryDetailPage />} />
             <Route path="/pahadi-rang/:submissionId" element={<CommunityGalleryDetailPage />} />
             <Route path="/community/submit" element={<RequireAuth><CommunitySubmitPage /></RequireAuth>} />
             <Route path="/community/submissions" element={<RequireAuth><MyCommunitySubmissionsPage /></RequireAuth>} />

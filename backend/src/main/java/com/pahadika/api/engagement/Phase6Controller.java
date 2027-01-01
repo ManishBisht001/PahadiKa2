@@ -32,6 +32,19 @@ public class Phase6Controller {
 
     @GetMapping("/wishlist")
     public List<WishlistItem> wishlist(JwtAuthenticationToken principal) { return service.wishlist(actor(principal)); }
+
+    @GetMapping("/likes/{type}/{id}")
+    public LikeStatus likeStatus(@PathVariable String type, @PathVariable UUID id, Authentication authentication) {
+        return service.likeStatus(type, id, optionalActor(authentication));
+    }
+    @PutMapping("/likes/{type}/{id}")
+    public LikeStatus like(@PathVariable String type, @PathVariable UUID id, JwtAuthenticationToken principal) {
+        return service.setLike(actor(principal), type, id, true);
+    }
+    @DeleteMapping("/likes/{type}/{id}")
+    public LikeStatus unlike(@PathVariable String type, @PathVariable UUID id, JwtAuthenticationToken principal) {
+        return service.setLike(actor(principal), type, id, false);
+    }
     @PutMapping("/wishlist/{type}/{id}")
     public ResponseEntity<Void> saveWishlist(@PathVariable String type, @PathVariable UUID id, JwtAuthenticationToken principal) {
         service.saveWishlist(actor(principal), type, id); return ResponseEntity.noContent().build();
@@ -67,4 +80,7 @@ public class Phase6Controller {
     public ResponseEntity<Void> deleteFeedback(@PathVariable UUID id) { service.deleteFeedback(id); return ResponseEntity.noContent().build(); }
 
     private static UUID actor(JwtAuthenticationToken token) { return UUID.fromString(token.getToken().getSubject()); }
+    private static UUID optionalActor(Authentication authentication) {
+        return authentication instanceof JwtAuthenticationToken token ? actor(token) : null;
+    }
 }

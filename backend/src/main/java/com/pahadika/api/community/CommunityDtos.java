@@ -14,7 +14,7 @@ public final class CommunityDtos {
     public record PageResponse<T>(List<T> items, int page, int size, long totalElements, int totalPages) { }
 
     public record GalleryItem(UUID id, String title, String description, String contributionType, String mediaType,
-            UUID categoryId, String categorySlug, String categoryName, long likeCount, long usefulCount, boolean useful,
+            UUID categoryId, String categorySlug, String categoryName, long likeCount, boolean liked,
             UUID districtId, String districtSlug, String districtName, UUID locationId, String locationSlug,
             String locationName, UUID mediaId, String mediaUrl, String contributorDisplayName,
             String sourceName, String sourceUrl, OffsetDateTime publishedAt) { }
@@ -24,7 +24,7 @@ public final class CommunityDtos {
             String contributionType, String mediaType, UUID districtId, String districtSlug, String districtName,
             UUID locationId, String locationSlug, String locationName, UUID mediaId, String mediaUrl,
             String status, boolean published, OffsetDateTime createdAt, OffsetDateTime updatedAt,
-            OffsetDateTime publishedAt, String moderationFeedback) { }
+            OffsetDateTime publishedAt, String moderationFeedback, String description) { }
 
     public record ModerationEvent(UUID id, UUID moderatorId, String moderatorDisplayName, String action,
             String fromStatus, String toStatus, String reason, OffsetDateTime createdAt) { }
@@ -45,7 +45,6 @@ public final class CommunityDtos {
             String contributorDisplayName, OffsetDateTime publishedAt) { }
 
     public record Engagement(long likeCount, boolean liked, boolean saved) { }
-    public record UsefulEngagement(long usefulCount, boolean useful) { }
 
     public record SubmissionWrite(
             @NotBlank @Size(max = 180) String title,

@@ -137,3 +137,16 @@
 }
 .community-managed-media { margin-top: 36px; }
 .community-managed-media > h2 { margin: 8px 0 16px; color: #304739; font-family: Georgia, "Noto Serif Devanagari", serif; font-size: 25px; font-weight: 400; }
+.community-submission-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.community-submission-tile { min-width: 0; overflow: hidden; padding: 0; }
+.community-submission-tile__link { display: block; height: 100%; color: inherit; text-decoration: none; }
+.community-submission-tile__preview { height: 135px; overflow: hidden; background: #e7eadf; }
+.community-submission-tile__preview img, .community-submission-tile__preview video, .community-submission-tile__preview audio { display: block; width: 100%; height: 100%; object-fit: cover; }
+.community-submission-tile__preview audio { padding: 22px 12px; object-fit: contain; }
+.community-submission-tile__body { padding: 12px 14px 15px; }
+.community-submission-tile__body h2 { overflow: hidden; margin: 7px 0 4px; color: #2e4a38; font-family: Georgia, serif; font-size: 17px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.community-submission-tile__meta { margin: 0 0 5px; color: #8b7359; font-size: 9px; }
+.community-submission-tile__description { display: -webkit-box; overflow: hidden; margin: 0; color: #657166; font-size: 10px; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.community-submission-tile__body blockquote { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+@media (max-width: 900px) { .community-submission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .community-submission-grid { grid-template-columns: 1fr; } .community-submission-tile__preview { height: 155px; } }

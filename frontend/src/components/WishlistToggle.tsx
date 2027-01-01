@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 
-export type WishType = 'PLACE' | 'STORY' | 'FESTIVAL';
+export type WishType = 'PLACE' | 'STORY' | 'FESTIVAL' | 'GALLERY' | 'COMMUNITY';
 interface WishItem { contentType: WishType; contentId: string }
 
 export default function WishlistToggle({ type, id }: { type: WishType; id: string }) {
@@ -31,5 +31,5 @@ export default function WishlistToggle({ type, id }: { type: WishType; id: strin
     finally { setBusy(false); }
   }
   if (!user) return <Link className="button button--secondary" to={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`}>Sign in to save</Link>;
-  return <div className="wishlist-toggle"><button className="button button--secondary" type="button" disabled={busy} aria-pressed={saved} onClick={() => void toggle()}>{busy ? 'Saving…' : saved ? '♥ Saved to wishlist' : '♡ Save to wishlist'}</button>{error && <small role="alert">{error}</small>}</div>;
+  return <div className="wishlist-toggle"><button className="button button--secondary" type="button" disabled={busy} aria-pressed={saved} onClick={() => void toggle()}>{busy ? 'Saving…' : saved ? '♥ Saved to watchlist' : '♡ Save to watchlist'}</button>{error && <small role="alert">{error}</small>}</div>;
 }

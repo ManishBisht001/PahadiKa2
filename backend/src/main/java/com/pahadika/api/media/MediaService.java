@@ -214,9 +214,10 @@ public class MediaService {
         if (contentType == null || contentType.isBlank()) return "";
         String mime = contentType.toLowerCase(Locale.ROOT).split(";", 2)[0].trim();
         return switch (mime) {
-            case "audio/x-wav", "audio/wave" -> "audio/wav";
-            case "audio/mp3" -> "audio/mpeg";
-            case "application/ogg" -> "audio/ogg";
+            case "audio/x-wav", "audio/wave", "audio/vnd.wave", "audio/x-pn-wav" -> "audio/wav";
+            case "audio/mp3", "audio/x-mp3" -> "audio/mpeg";
+            case "audio/x-m4a" -> "audio/mp4";
+            case "application/ogg", "audio/x-ogg" -> "audio/ogg";
             default -> mime;
         };
     }
@@ -358,6 +359,10 @@ public class MediaService {
     public MediaContent read(UUID id, UUID viewerId) { return read(id, viewerId, false); }
 
     public MediaContent read(UUID id, UUID viewerId, boolean mayPreviewSubmissions) {
+        return read(id, viewerId, mayPreviewSubmissions, false);
+    }
+
+    public MediaContent read(UUID id, UUID viewerId, boolean mayPreviewSubmissions, boolean mayPreviewCultureTopics) {
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT storage_key,content_type,publication_state,owner_id,media_kind FROM media_assets WHERE id=?", id);
         if (rows.isEmpty()) throw notFound();
         Map<String, Object> row = rows.getFirst();
@@ -367,7 +372,9 @@ public class MediaService {
         boolean moderatorCanRead = mayPreviewSubmissions
                 && ("COMMUNITY_PHOTO".equals(row.get("media_kind")) || "COMMUNITY_VIDEO".equals(row.get("media_kind")) || "COMMUNITY_AUDIO".equals(row.get("media_kind")))
                 && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM community_submissions WHERE media_asset_id=? OR cover_media_asset_id=?)", Boolean.class, id, id));
-        if (!publiclyVisible && !ownerCanRead && !moderatorCanRead) throw notFound();
+        boolean cultureTopicEditorCanRead = mayPreviewCultureTopics
+                && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM culture_topics WHERE cover_media_id=?)", Boolean.class, id));
+        if (!publiclyVisible && !ownerCanRead && !moderatorCanRead && !cultureTopicEditorCanRead) throw notFound();
         try (var stream = storage.open((String) row.get("storage_key"))) {
             return new MediaContent(stream.readAllBytes(), (String) row.get("content_type"), publiclyVisible);
         } catch (IOException exception) { throw notFound(); }

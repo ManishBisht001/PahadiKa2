@@ -96,6 +96,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/health", "/api/v1/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/homepage/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/search").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/likes/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/districts/**", "/api/v1/places/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/culture/**", "/api/v1/languages/**", "/api/v1/stories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/festivals/**", "/api/v1/news/**", "/api/v1/quizzes/**",

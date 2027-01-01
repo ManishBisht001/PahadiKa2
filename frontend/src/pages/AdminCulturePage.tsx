@@ -38,6 +38,19 @@ function AdminAudioPreview({ mediaId }: { mediaId: string }) {
   return source ? <audio controls preload="none" src={source} aria-label="Preview uploaded pronunciation" /> : <small>Audio preview loads after the upload is saved.</small>;
 }
 
+function AdminImagePreview({ mediaId }: { mediaId: string }) {
+  const { request } = useAuth(); const [source, setSource] = useState(''); const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    setSource(''); setUnavailable(false);
+    if (!mediaId) return;
+    let active = true; let objectUrl = '';
+    void request(`/media/${mediaId}`).then(async (response) => { if (!response.ok) throw new Error(); objectUrl = URL.createObjectURL(await response.blob()); if (active) setSource(objectUrl); }).catch(() => { if (active) { setSource(''); setUnavailable(true); } });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [mediaId, request]);
+  if (source) return <img className="desk-topic-image-preview" src={source} alt="Sanskriti Gyan topic background preview" />;
+  return <div className="desk-topic-image-preview__fallback"><img className="desk-topic-image-preview" src="/images/demo/traditional-uttarakhand-home.jpg" alt="Illustrative Uttarakhand topic image" /><small>{unavailable ? 'The saved image could not be loaded. Replace it to attach an available image.' : 'Loading saved image preview…'}</small></div>;
+}
+
 export default function AdminCulturePage() {
   const { request, upload } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -215,7 +228,7 @@ export default function AdminCulturePage() {
         <label className="form-field"><span>Category</span><select required value={draft.categoryId} onChange={(event) => change('categoryId', event.target.value)}><option value="">Choose a category</option>{cultureCategories.filter((item) => item.active).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
         <label className="form-field"><span>Title</span><input required maxLength={180} value={draft.title} onChange={(event) => change('title', event.target.value)} /></label>
         <label className="form-field"><span>Main content</span><textarea required rows={9} value={draft.content} onChange={(event) => change('content', event.target.value)} /></label>
-        <div className="desk-upload"><span>Cover image (optional)</span><label className="button button--secondary">{draft.coverMediaId ? 'Replace image' : 'Upload image'}<input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(file, 'image'); event.target.value = ''; }} /></label>{draft.coverMediaId && <button type="button" className="button button--quiet" onClick={() => change('coverMediaId', '')}>Remove image</button>}</div>
+        <div className="desk-upload"><span>Background image</span><label className="button button--secondary">{draft.coverMediaId ? 'Replace image' : 'Upload image'}<input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(file, 'image'); event.target.value = ''; }} /></label>{draft.coverMediaId && <button type="button" className="button button--quiet" onClick={() => change('coverMediaId', '')}>Remove image</button>}{draft.coverMediaId && <AdminImagePreview mediaId={draft.coverMediaId} />}</div>
       </>}
       {progress !== null && <div className="desk-upload-progress" role="status"><span>Uploading file · {progress}%</span><progress max="100" value={progress} /></div>}
       <div className="culture-admin__actions"><button className="button button--secondary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button><button className="button button--primary" type="button" disabled={busy} onClick={(event) => { if (event.currentTarget.form?.reportValidity()) void save(undefined, 'PUBLISHED'); }}>Publish</button></div>

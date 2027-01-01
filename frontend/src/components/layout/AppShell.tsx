@@ -199,6 +199,7 @@ export default function AppShell({ children }: AppShellProps) {
         <footer className="site-footer">
           <span>© PahadiKa</span>
           <span>Apno Pahad, Apni Pehchaan.</span>
+          <NavLink to="/feedback">Feedback</NavLink>
         </footer>
       </div>
     </div>

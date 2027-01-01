@@ -36,11 +36,11 @@ public class CommunityRepository {
 
     private static final String GALLERY_SELECT = """
             SELECT s.id,s.title,s.description,s.contribution_type,s.media_type,s.category_id,cc.slug AS category_slug,cc.name AS category_name,
-              (SELECT count(*) FROM community_video_likes likes WHERE likes.submission_id=s.id) AS like_count,s.district_id,d.slug AS district_slug,
-              (SELECT count(*) FROM community_experience_useful_votes votes WHERE votes.submission_id=s.id) AS useful_count,
+              (SELECT count(*) FROM content_likes likes WHERE likes.content_type='COMMUNITY' AND likes.content_id=s.id) AS like_count,
+              s.district_id,d.slug AS district_slug,
               CASE WHEN CAST(? AS UUID) IS NULL THEN false ELSE EXISTS(
-                SELECT 1 FROM community_experience_useful_votes votes WHERE votes.submission_id=s.id AND votes.user_id=CAST(? AS UUID)
-              ) END AS useful,
+                SELECT 1 FROM content_likes likes WHERE likes.content_type='COMMUNITY' AND likes.content_id=s.id AND likes.user_id=CAST(? AS UUID)
+              ) END AS liked,
               d.name AS district_name,s.location_id,p.slug AS location_slug,p.name AS location_name,
               s.media_asset_id,u.username AS contributor_display_name,s.source_name,s.source_url,s.published_at
             FROM community_submissions s
@@ -138,6 +138,12 @@ public class CommunityRepository {
         return Boolean.TRUE.equals(found);
     }
 
+    public boolean publicGalleryMedia(UUID id) {
+        Boolean found = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM community_submissions s JOIN media_assets m ON m.id=s.media_asset_id AND m.publication_state='PUBLIC' WHERE s.id=? AND s.status='APPROVED' AND s.is_published=true AND s.media_type IN ('PHOTO','VIDEO'))",
+                Boolean.class, id);
+        return Boolean.TRUE.equals(found);
+    }
+
     public boolean publicExperience(UUID id) {
         GalleryItem item = publicItem(id, null);
         return item != null && "EXPERIENCE".equals(item.contributionType());
@@ -146,8 +152,8 @@ public class CommunityRepository {
     public PageResponse<GalleryItem> placeExperiences(String locationSlug, String sort, UUID viewerId, int page, int size) {
         String where = GALLERY_SELECT + " AND (s.contribution_type='EXPERIENCE' OR s.media_type IN ('PHOTO','VIDEO')) AND p.slug=?";
         Long total = jdbc.queryForObject("SELECT count(*) FROM (" + where + ") public_experiences", Long.class, viewerId, viewerId, locationSlug);
-        String order = "MOST_USEFUL".equals(sort)
-                ? "useful_count DESC,s.published_at DESC,s.id DESC" : "s.published_at DESC,s.id DESC";
+        String order = "MOST_LIKED".equals(sort)
+                ? "like_count DESC,s.published_at DESC,s.id DESC" : "s.published_at DESC,s.id DESC";
         List<GalleryItem> items = jdbc.query(where + " ORDER BY " + order + " LIMIT ? OFFSET ?",
                 (rs, row) -> galleryRow(rs), viewerId, viewerId, locationSlug, size, (long) page * size);
         return page(items, page, size, total);
@@ -182,7 +188,7 @@ public class CommunityRepository {
     }
 
     public PageResponse<GalleryItem> watchlist(UUID userId, int page, int size) {
-        String where = GALLERY_SELECT + " AND s.media_type='VIDEO' AND EXISTS(SELECT 1 FROM community_video_watchlist w WHERE w.submission_id=s.id AND w.user_id=?)";
+        String where = GALLERY_SELECT + " AND s.media_type='VIDEO' AND EXISTS(SELECT 1 FROM user_wishlist_items w WHERE w.content_type='COMMUNITY' AND w.content_id=s.id AND w.user_id=?)";
         Long total = jdbc.queryForObject("SELECT count(*) FROM (" + where + ") saved_videos", Long.class, userId, userId, userId);
         List<GalleryItem> items = jdbc.query(where + " ORDER BY s.published_at DESC,s.id DESC LIMIT ? OFFSET ?",
                 (rs, row) -> galleryRow(rs), userId, userId, userId, size, (long) page * size);
@@ -345,7 +351,7 @@ public class CommunityRepository {
                 rs.getString("district_name"), rs.getObject("location_id", UUID.class), rs.getString("location_slug"),
                 rs.getString("location_name"), mediaId, mediaUrl(mediaId), rs.getString("status"), rs.getBoolean("is_published"),
                 rs.getObject("created_at", OffsetDateTime.class), rs.getObject("updated_at", OffsetDateTime.class),
-                rs.getObject("published_at", OffsetDateTime.class), rs.getString("moderation_feedback"));
+                rs.getObject("published_at", OffsetDateTime.class), rs.getString("moderation_feedback"), rs.getString("description"));
     }
 
     private static SubmissionRow submissionRow(java.sql.ResultSet rs) throws java.sql.SQLException {
@@ -367,7 +373,7 @@ public class CommunityRepository {
         return new GalleryItem(rs.getObject("id", UUID.class), rs.getString("title"), rs.getString("description"),
                 rs.getString("contribution_type"), rs.getString("media_type"), rs.getObject("category_id", UUID.class),
                 rs.getString("category_slug"), rs.getString("category_name"), rs.getLong("like_count"),
-                rs.getLong("useful_count"), rs.getBoolean("useful"),
+                rs.getBoolean("liked"),
                 rs.getObject("district_id", UUID.class),
                 rs.getString("district_slug"), rs.getString("district_name"), rs.getObject("location_id", UUID.class),
                 rs.getString("location_slug"), rs.getString("location_name"), mediaId, mediaUrl(mediaId),

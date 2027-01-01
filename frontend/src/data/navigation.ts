@@ -50,13 +50,6 @@ export const navigationItems: NavigationItem[] = [
     description: 'Browse approved photographs, videos, and community contributions from Uttarakhand.',
   },
   {
-    label: 'Video gallery',
-    path: '/videos',
-    icon: 'gallery',
-    eyebrow: 'Published videos',
-    description: 'Watch videos published by the PahadiKa team.',
-  },
-  {
     label: 'Sanskriti Gyan',
     path: '/sanskriti-gyan',
     icon: 'book',
@@ -89,8 +82,5 @@ export const navigationItems: NavigationItem[] = [
 export const accountNavigationItems: NavigationItem[] = [
   { label: 'Login / Register', path: '/login', icon: 'login', eyebrow: 'Your account', description: 'Sign in or create a PahadiKa account.' },
   { label: 'My Profile', path: '/profile', icon: 'user', eyebrow: 'Your account', description: 'Manage your username, introduction, and profile photo.' },
-  { label: 'My Wishlist', path: '/wishlist', icon: 'heart', eyebrow: 'Your saved stories', description: 'Keep saved places, stories, and festivals together.' },
-  { label: 'Share a contribution', path: '/community/submit', icon: 'gallery', eyebrow: 'Community', description: 'Submit a photograph, video, story, or local knowledge for review.' },
-  { label: 'My submissions', path: '/community/submissions', icon: 'book', eyebrow: 'Community', description: 'Check your submission status and review feedback.' },
 ];
 

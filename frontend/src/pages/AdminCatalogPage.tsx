@@ -7,6 +7,7 @@ type CatalogKind = 'gallery' | 'festivals' | 'news';
 type Item = Record<string, unknown> & { id: string };
 type Draft = Record<string, string>;
 const emptyDraft = (): Draft => ({ mediaId: '', mediaType: 'PHOTO', categoryId: '', caption: '', name: '', region: '', districtId: '', festivalDate: '', dateNotes: '', description: '', title: '', thumbnailMediaId: '', summary: '', content: '', sourceUrl: '', coverMediaId: '', pinned: 'false' });
+const MAX_VIDEO_UPLOAD_BYTES = 200 * 1024 * 1024;
 
 async function jsonResponse<T>(response: Response): Promise<T> {
   const value = await response.json().catch(() => ({})) as { message?: string };
@@ -63,6 +64,9 @@ export default function AdminCatalogPage({ kind }: { kind: CatalogKind }) {
     setDraft(next); setEditing(item.id); setOpen(true); setError(''); setNotice('');
   }
   async function uploadMedia(file: File, video: boolean) {
+    if (video && file.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setError('Choose an MP4 or WebM video that is 200 MB or smaller.'); setNotice(''); return;
+    }
     setBusy(true); setProgress(0); setError(''); setNotice('');
     try {
       const body = new FormData(); body.set('file', file);
@@ -97,7 +101,7 @@ export default function AdminCatalogPage({ kind }: { kind: CatalogKind }) {
       : <input type={type} required={required} value={draft[key]} onChange={(event) => change(key, event.target.value)} />}</label>;
   }
   function mediaPicker(label: string, key: string, video = false) {
-    return <div className="desk-upload"><span>{label}</span>{draft[key] && <small>{video ? 'Video selected' : 'Image selected'}</small>}<label className="button button--secondary">{draft[key] ? 'Replace file' : video ? 'Upload video' : 'Upload photo'}<input type="file" accept={video ? 'video/mp4,video/webm,.mp4,.webm' : 'image/jpeg,image/png,.jpg,.jpeg,.png'} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadMedia(file, video); event.target.value = ''; }} /></label>{draft[key] && <button type="button" className="button button--quiet" onClick={() => change(key, '')}>Remove</button>}</div>;
+    return <div className="desk-upload"><span>{label}</span>{draft[key] && <small>{video ? 'Video selected' : 'Image selected'}</small>}<label className="button button--secondary">{draft[key] ? 'Replace file' : video ? 'Upload video' : 'Upload photo'}<input type="file" accept={video ? 'video/mp4,video/webm,.mp4,.webm' : 'image/jpeg,image/png,.jpg,.jpeg,.png'} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadMedia(file, video); event.target.value = ''; }} /></label>{video && <small>MP4 or WebM · up to 200 MB</small>}{draft[key] && <button type="button" className="button button--quiet" onClick={() => change(key, '')}>Remove</button>}</div>;
   }
 
   return <div className="admin-page desk-catalog-page"><p className="eyebrow">Admin desk · {heading}</p><h1>{heading}</h1><p className="admin-page__intro">Keep the form to the details people need. Save a draft or publish when it is ready.</p>

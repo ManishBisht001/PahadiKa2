@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams, useParams } from 'react-router';
 import StatePanel from '../components/ui/StatePanel';
 import WishlistToggle from '../components/WishlistToggle';
+import LikeButton from '../components/LikeButton';
 import { apiUrl } from '../auth/AuthContext';
 import { fetchApiJson } from '../locations/api';
 import type { Comparison, CultureCategory, CultureTopic, Language, Page, Story, StoryCategory } from './types';
@@ -34,6 +35,26 @@ function Cover({ src, alt, className = '' }: { src: string | null; alt: string |
   return <img className={`culture-cover ${className}`} src={src} alt={alt || ''} loading="lazy" onError={() => setFailed(true)} />;
 }
 
+function topicFallback(topic: CultureTopic) {
+  const words = `${topic.slug} ${topic.title} ${topic.categoryName}`.toLowerCase();
+  if (/architecture|home|house|custom|ritual|lifestyle|occupation/.test(words)) return '/images/demo/traditional-uttarakhand-home.jpg';
+  if (/festival|temple|pilgrim|worship|celebration/.test(words)) return '/images/demo/badrinath-temple.jpg';
+  if (/river|water|mana|saraswati/.test(words)) return '/images/demo/saraswati-river-mana.jpg';
+  if (/mountain|himalaya|nanda|snow|landscape/.test(words)) return '/images/demo/nanda-devi-joshimath.jpg';
+  if (/food|cuisine|clothing|jewellery|jewelry|folk|music|dance|art|craft|tradition/.test(words)) return '/images/demo/himalayas-uttarakhand.jpg';
+  return '/images/demo/nainital-snow-peaks.jpg';
+}
+
+function CultureTopicCard({ topic, index, heading }: { topic: CultureTopic; index: number; heading: 'h2' | 'h3' }) {
+  const [failed, setFailed] = useState(false);
+  const src = !failed && topic.coverImageUrl ? apiUrl(topic.coverImageUrl) : topicFallback(topic);
+  return <Link className="culture-topic-card" to={`/sanskriti-gyan/topics/${topic.slug}`}>
+    <img className="culture-topic-card__image" src={src} alt="" aria-hidden="true" loading="lazy" onError={() => { if (topic.coverImageUrl && !failed) setFailed(true); }} />
+    <span className="culture-topic-card__number">{String(topic.displayOrder > 0 ? topic.displayOrder : index + 1).padStart(2, '0')}</span>
+    <div className="culture-topic-card__copy"><span className="eyebrow">{topic.categoryName}</span>{heading === 'h2' ? <h2>{topic.title}</h2> : <h3>{topic.title}</h3>}<p>{topic.introduction}</p><Status value={topic.contentStatus} /></div>
+  </Link>;
+}
+
 function Status({ value }: { value: string }) {
   const label = value === 'VERIFIED' ? 'Verified' : value === 'COMMUNITY_REVIEWED' ? 'Community reviewed' : value === 'NEEDS_REVIEW' ? 'Needs review' : 'Unverified';
   return <span className={`culture-status culture-status--${value.toLowerCase().replaceAll('_', '-')}`}>{label}</span>;
@@ -47,30 +68,25 @@ export function CultureLandingPage() {
   const categories = useLoad<CultureCategory[]>('/culture/categories');
   const topics = useLoad<Page<CultureTopic>>('/culture/topics?featured=true&size=8');
   const comparisons = useLoad<Page<Comparison>>('/culture/comparisons?featured=true&size=4');
-  const stories = useLoad<Page<Story>>('/stories?featured=true&size=4');
-  const pending = categories.loading || topics.loading || comparisons.loading || stories.loading;
-  const error = categories.error || topics.error || comparisons.error || stories.error;
-  const retry = () => { categories.retry(); topics.retry(); comparisons.retry(); stories.retry(); };
+  const pending = categories.loading || topics.loading || comparisons.loading;
+  const error = categories.error || topics.error || comparisons.error;
+  const retry = () => { categories.retry(); topics.retry(); comparisons.retry(); };
   if (pending || error) return <div className="page culture-page"><PageState loading={pending} error={error} retry={retry} /></div>;
   const topicItems = topics.value?.items ?? [];
   const comparisonItems = comparisons.value?.items ?? [];
-  const storyItems = stories.value?.items ?? [];
   return <div className="page culture-page">
     <section className="culture-hero">
-      <div className="culture-hero__copy"><p className="eyebrow">Sanskriti Gyan · A living archive</p><h1>Discover the Culture of Uttarakhand</h1><p>Explore traditions, heritage, customs, and community knowledge through source-linked stories and learning notes.</p><div className="culture-hero__actions"><Link className="button button--primary" to="/sanskriti-gyan/topics">Explore culture topics</Link><Link className="inline-link" to="/stories">Read stories <span aria-hidden="true">→</span></Link></div></div>
+      <div className="culture-hero__copy"><p className="eyebrow">Sanskriti Gyan · A living archive</p><h1>Discover the Culture of Uttarakhand</h1><p>Explore traditions, heritage, customs, and community knowledge through source-linked stories and learning notes.</p><div className="culture-hero__actions"><Link className="button button--primary" to="/sanskriti-gyan/topics">Explore culture topics</Link></div></div>
       <div className="culture-hero__art" aria-hidden="true"><span className="culture-hero__orbit culture-hero__orbit--one" /><span className="culture-hero__orbit culture-hero__orbit--two" /><span className="culture-hero__sun" /><span className="culture-hero__ridge culture-hero__ridge--back" /><span className="culture-hero__ridge culture-hero__ridge--front" /><span className="culture-hero__stamp">संस्कृति<br />&amp; स्मृति</span></div>
     </section>
     <section className="culture-section"><SectionTitle eyebrow="Browse by theme" title="Culture has many threads." detail="Choose a topic to explore published notes and sources." to="/sanskriti-gyan/topics" action="All topics" />
       {categories.value?.length ? <div className="culture-category-grid">{categories.value.map((category, index) => <Link className="culture-category-card" key={category.id} to={`/sanskriti-gyan/category/${category.slug}`}><span className="culture-category-card__number">{String(index + 1).padStart(2, '0')}</span><strong>{category.name}</strong><span>{category.description || 'Open published notes and community reviewed material.'}</span><i aria-hidden="true">↗</i></Link>)}</div> : <StatePanel kind="empty" title="No topics have been added yet" detail="Culture categories will appear here when the archive is ready." />}
     </section>
     <section className="culture-section"><SectionTitle eyebrow="Featured topics" title="Notes from the archive." to="/sanskriti-gyan/topics" action="See topics" />
-      {topicItems.length ? <div className="culture-card-grid">{topicItems.map((topic) => <Link className="culture-topic-card" key={topic.id} to={`/sanskriti-gyan/topics/${topic.slug}`}><Cover src={topic.coverImageUrl} alt={topic.coverAltText} /><div className="culture-topic-card__copy"><span className="eyebrow">{topic.categoryName}</span><h3>{topic.title}</h3><p>{topic.introduction}</p><Status value={topic.contentStatus} /></div></Link>)}</div> : <StatePanel kind="empty" title="Featured topics are being prepared" detail="Published culture topics will appear here after editorial review." />}
+      {topicItems.length ? <div className="culture-card-grid">{topicItems.map((topic, index) => <CultureTopicCard key={topic.id} topic={topic} index={index} heading="h3" />)}</div> : <StatePanel kind="empty" title="Featured topics are being prepared" detail="Published culture topics will appear here after editorial review." />}
     </section>
     <section className="culture-section culture-section--compare"><SectionTitle eyebrow="Then & now" title="Change, with context." detail="Historical evidence and present-day interpretation are shown separately." to="/sanskriti-gyan/then-now" action="View comparisons" />
       {comparisonItems.length ? <div className="culture-comparison-preview">{comparisonItems.map((item) => <Link to="/sanskriti-gyan/then-now" className="culture-comparison-preview__item" key={item.id}><span>{item.categoryName || 'Culture note'}</span><strong>{item.title}</strong><small>{item.historicalLabel} / {item.presentLabel}</small></Link>)}</div> : <StatePanel kind="empty" title="No comparisons published" detail="The comparison view will fill from reviewed Then vs Now records." />}
-    </section>
-    <section className="culture-section"><SectionTitle eyebrow="Story shelf" title="Stories with their sources." to="/stories" action="All stories" />
-      {storyItems.length ? <div className="culture-card-grid culture-card-grid--stories">{storyItems.map((story) => <Link className="culture-story-card" to={`/stories/${story.slug}`} key={story.id}><Cover src={story.coverImageUrl} alt={story.coverAltText} /><div><span className="eyebrow">{story.categories.map((category) => category.name).join(' · ') || story.storyType.replaceAll('_', ' ')}</span><h3>{story.title}</h3><p>{story.introduction}</p><small>{story.attribution}</small></div></Link>)}</div> : <StatePanel kind="empty" title="No stories published yet" detail="Stories will appear once a contributor and source have been credited." />}
     </section>
   </div>;
 }
@@ -87,7 +103,7 @@ export function CultureTopicListPage() {
   return <div className="page culture-page"><div className="culture-page-heading"><p className="eyebrow">Sanskriti Gyan · Culture topics</p><h1>Explore a topic.</h1><p>Published material is organized by theme and carries its review status and source notes.</p></div>
     <div className="culture-filter-row"><Link className={!category ? 'is-current' : ''} to="/sanskriti-gyan/topics">All topics</Link>{categories.value?.map((item) => <Link className={category === item.slug ? 'is-current' : ''} key={item.id} to={`/sanskriti-gyan/topics?category=${item.slug}`}>{item.name}</Link>)}</div>
     <PageState loading={pending} error={error} retry={retry} />
-    {!pending && !error && (topics.value?.items.length ? <div className="culture-card-grid">{topics.value.items.map((topic) => <Link className="culture-topic-card" key={topic.id} to={`/sanskriti-gyan/topics/${topic.slug}`}><Cover src={topic.coverImageUrl} alt={topic.coverAltText} /><div className="culture-topic-card__copy"><span className="eyebrow">{topic.categoryName}</span><h2>{topic.title}</h2><p>{topic.introduction}</p><Status value={topic.contentStatus} /></div></Link>)}</div> : <StatePanel kind="empty" title="No published topics in this view" detail="Try another category or return to the full topic list." />)}
+    {!pending && !error && (topics.value?.items.length ? <div className="culture-card-grid">{topics.value.items.map((topic, index) => <CultureTopicCard key={topic.id} topic={topic} index={index} heading="h2" />)}</div> : <StatePanel kind="empty" title="No published topics in this view" detail="Try another category or return to the full topic list." />)}
   </div>;
 }
 
@@ -100,7 +116,7 @@ export function CultureTopicDetailPage() {
   const item = topic.value;
   const relatedItems = related.value?.items.filter((candidate) => item.relatedTopicIds.includes(candidate.id)) ?? [];
   return <article className="page culture-page culture-article"><nav className="culture-breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><Link to="/sanskriti-gyan">Sanskriti Gyan</Link><span>/</span><Link to={`/sanskriti-gyan/category/${item.categorySlug}`}>{item.categoryName}</Link><span>/</span><span>{item.title}</span></nav>
-    <header className="culture-article__header"><span className="eyebrow">{item.categoryName}</span><h1>{item.title}</h1><p>{item.introduction}</p><Status value={item.contentStatus} /></header>
+    <header className="culture-article__header"><span className="eyebrow">{item.categoryName}</span><h1>{item.title}</h1><p>{item.introduction}</p><Status value={item.contentStatus} /><LikeButton contentType="CULTURE" id={item.id} /></header>
     <Cover src={item.coverImageUrl} alt={item.coverAltText} className="culture-article__cover" />
     <div className="culture-article__body">{item.body.split(/\n{2,}/).filter(Boolean).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
     {(item.sourceName || item.sourceUrl) && <aside className="culture-source"><span className="eyebrow">Source record</span><p>{item.sourceName}{item.sourceName && item.sourceUrl ? ' · ' : ''}{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Open source ↗</a>}</p></aside>}
@@ -134,7 +150,7 @@ export function StoriesPage() {
   return <div className="page culture-page"><div className="culture-page-heading"><p className="eyebrow">Traditional stories · Sources & voices</p><h1>Stories from the hills.</h1><p>Traditional, adapted, community-submitted, and fictional stories are identified clearly and carry attribution.</p></div>
     <div className="culture-story-filters"><label className="form-field"><span>Search stories</span><input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') update('search', query.trim()); }} placeholder="Search title or introduction" /></label><label className="form-field"><span>Story category</span><select value={category} onChange={(event) => update('category', event.target.value)}><option value="">All categories</option>{categories.value?.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label><label className="form-field"><span>Language</span><select value={language} onChange={(event) => update('language', event.target.value)}><option value="">All languages</option>{languages.value?.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label><button className="button button--secondary" type="button" onClick={() => update('search', query.trim())}>Search</button></div>
     <PageState loading={pending} error={error} retry={retry} />
-    {!pending && !error && (stories.value?.items.length ? <div className="culture-card-grid culture-card-grid--stories">{stories.value.items.map((story) => <Link className="culture-story-card" to={`/stories/${story.slug}`} key={story.id}><Cover src={story.coverImageUrl} alt={story.coverAltText} /><div><span className="eyebrow">{story.categories.map((item) => item.name).join(' · ') || story.storyType.replaceAll('_', ' ')}</span><h2>{story.title}</h2><p>{story.introduction}</p><small>{story.attribution}</small></div></Link>)}</div> : <StatePanel kind="empty" title="No stories match this filter" detail="Clear the filter or check back after more stories are published." />)}
+    {!pending && !error && (stories.value?.items.length ? <div className="culture-card-grid culture-card-grid--stories">{stories.value.items.map((story) => <article className="culture-story-card" key={story.id}><Link to={`/stories/${story.slug}`}><Cover src={story.coverImageUrl} alt={story.coverAltText} /><div><span className="eyebrow">{story.categories.map((item) => item.name).join(' · ') || story.storyType.replaceAll('_', ' ')}</span><h2>{story.title}</h2><p>{story.introduction}</p><small>{story.attribution}</small></div></Link><LikeButton contentType="STORY" id={story.id} /></article>)}</div> : <StatePanel kind="empty" title="No stories match this filter" detail="Clear the filter or check back after more stories are published." />)}
   </div>;
 }
 
@@ -146,7 +162,7 @@ export function StoryDetailPage() {
   if (story.error || !story.value) return <div className="page culture-page"><PageState loading={false} error={story.error || 'Story unavailable'} retry={story.retry} /></div>;
   const item = story.value;
   const relatedItems = related.value?.items.filter((candidate) => item.relatedStoryIds.includes(candidate.id)) ?? [];
-  return <article className="page culture-page culture-article"><nav className="culture-breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><Link to="/stories">Stories</Link><span>/</span><span>{item.title}</span></nav><header className="culture-article__header"><span className="eyebrow">{item.categories.map((category) => category.name).join(' · ') || item.storyType.replaceAll('_', ' ')}</span><h1>{item.title}</h1><p>{item.introduction}</p><Status value={item.contentStatus} /><p className="culture-story-type">{item.storyType.replaceAll('_', ' ').toLowerCase()} · {item.attribution}</p><WishlistToggle type="STORY" id={item.id} /></header><Cover src={item.coverImageUrl} alt={item.coverAltText} className="culture-article__cover" />
+  return <article className="page culture-page culture-article"><nav className="culture-breadcrumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span>/</span><Link to="/stories">Stories</Link><span>/</span><span>{item.title}</span></nav><header className="culture-article__header"><span className="eyebrow">{item.categories.map((category) => category.name).join(' · ') || item.storyType.replaceAll('_', ' ')}</span><h1>{item.title}</h1><p>{item.introduction}</p><Status value={item.contentStatus} /><p className="culture-story-type">{item.storyType.replaceAll('_', ' ').toLowerCase()} · {item.attribution}</p><LikeButton contentType="STORY" id={item.id} /><WishlistToggle type="STORY" id={item.id} /></header><Cover src={item.coverImageUrl} alt={item.coverAltText} className="culture-article__cover" />
     {item.audioUrl && <section className="lesson-audio"><span className="eyebrow">Story audio</span><audio controls preload="metadata" src={apiUrl(item.audioUrl)}>Audio playback is not supported by this browser.</audio></section>}
     {item.originalLanguageContent && <section className="culture-translation"><span className="eyebrow">Original language{item.originalLanguageName ? ` · ${item.originalLanguageName}` : item.originalLanguageLabel ? ` · ${item.originalLanguageLabel}` : ''}</span><div>{item.originalLanguageContent}</div></section>}
     <div className="culture-article__body">{item.content.split(/\n{2,}/).filter(Boolean).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>

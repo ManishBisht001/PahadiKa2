@@ -12,6 +12,8 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:8081',
         changeOrigin: true,
+        timeout: 600000,
+        proxyTimeout: 600000,
         configure(proxy) {
           const eventProxy = proxy as unknown as {
             on: (event: 'proxyRes', handler: (response: { headers: Record<string, string | string[] | undefined>; statusCode?: number }, request: { url?: string }) => void) => void;

@@ -48,6 +48,15 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.path").value("/denied-probe"));
     }
 
+    @Test
+    void returnsPayloadTooLargeForMultipartLimitFailures() throws Exception {
+        mockMvc.perform(post("/too-large-probe"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("UPLOAD_TOO_LARGE"))
+                .andExpect(jsonPath("$.status").value(413))
+                .andExpect(jsonPath("$.path").value("/too-large-probe"));
+    }
+
     @RestController
     public static class ValidationProbeController {
 
@@ -59,6 +68,11 @@ class GlobalExceptionHandlerTest {
         @org.springframework.web.bind.annotation.GetMapping("/denied-probe")
         Map<String, Boolean> denied() {
             throw new org.springframework.security.access.AccessDeniedException("denied");
+        }
+
+        @PostMapping("/too-large-probe")
+        Map<String, Boolean> tooLarge() {
+            throw new org.springframework.web.multipart.MaxUploadSizeExceededException(1024L);
         }
     }
 
